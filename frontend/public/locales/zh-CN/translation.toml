@@ -1,6 +1,6 @@
 alphabet = "字母表"
 apply = "应用"
-applyAndContinue = "保存并离开"
+applyAndContinue = "应用更改并切换"
 back = "返回"
 black = "黑色"
 blue = "蓝色"
@@ -27,7 +27,7 @@ customPosition = "自定义位置"
 customTextTooltip = "可选的自定义页码格式。使用 {n} 作为数字占位符。例如：“第 {n} 页”将显示“第 1 页”“第 2 页”等。"
 delete = "删除"
 details = "详情"
-discardChanges = "放弃并离开"
+discardChanges = "放弃更改并切换"
 download = "下载"
 downloadPdf = "下载 PDF"
 downloadUnavailable = "此项不支持下载"
@@ -51,7 +51,7 @@ help = "帮助"
 incorrectPasswordMessage = "当前密码不正确。"
 info = "信息"
 invalidUndoData = "无法撤销：操作数据无效"
-keepWorking = "继续工作"
+keepWorking = "继续编辑"
 loading = "加载中..."
 loginAgreementAccept = "接受"
 loginAgreementDecline = "拒绝"
@@ -108,8 +108,8 @@ undoSuccess = "已成功撤销操作"
 unknown = "未知"
 unpin = "取消固定文件（在工具运行后替换）"
 unsavedChanges = "你的 PDF 有未保存的更改。"
-unsavedChangesBody = "你的 PDF 有未保存的更改。确定要离开吗？"
-unsavedChangesTitle = "未保存的更改"
+unsavedChangesBody = "当前视图中的修改尚未应用到文档。应用后将在当前文档中生效，如需保存到本地文件，请再点击右上角「保存」。"
+unsavedChangesTitle = "当前更改尚未应用"
 unsupported = "不受支持"
 username = "用户名"
 welcome = "欢迎"
@@ -6860,6 +6860,12 @@ unsaved = "这些文件有未保存的更改。"
 [pageTracks.delete]
 page = "删除页面"
 
+[pageTracks.unsavedSwitch]
+applyAndSwitch = "应用调整并切换"
+body = "当前的页面排序、旋转或增删尚未应用到文档。应用后将在当前文档中生效，之后仍需点击右上角「保存」才会保存到本地文件。"
+discardAndSwitch = "放弃调整并切换"
+title = "页面调整尚未应用"
+
 [pageTracks.duplicate]
 page = "复制页面"
 
@@ -7275,6 +7281,12 @@ cancel = "取消"
 confirm = "放弃并打开"
 hint = "先取消，然后保存 PDF 以将它们保留在你的工作区中。"
 title = "放弃未保存的更改？"
+
+[pdfTextEditor.unsavedSwitch]
+body = "当前对文字、图片或形状的修改还未写入文档。直接切换会丢失这些修改；如需保留，请先返回并点击右侧「保存 PDF」或右上角「保存」。"
+discardAndSwitch = "放弃修改并切换"
+keepEditing = "返回继续编辑"
+title = "原文修改尚未写入文档"
 
 [pdfTextEditor.drop]
 hint = "释放到编辑器区域会替换任何已打开的文档。"
@@ -12514,6 +12526,13 @@ image = "图像"
 saved = "已保存"
 text = "文本"
 title = "签名类型"
+
+[sign.unsavedSwitch]
+applyAndSwitch = "应用签名并切换"
+body = "已放置的签名尚未写入当前文档。应用后签名将固定在页面上（无法再拖动调整），之后仍需点击右上角「保存」才会保存到本地文件。"
+discardAndSwitch = "放弃签名并切换"
+keepEditing = "继续调整"
+title = "签名尚未应用"
 
 [sign.wallet]
 apply_one = "应用 {{count}} 个签名"

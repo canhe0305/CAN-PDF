@@ -16,6 +16,14 @@ import { defaultParameters } from "@editor/hooks/tools/ocr/useOCRParameters";
 import { getAutoOcrLanguage } from "@editor/utils/languageMapping";
 import { extractErrorMessage } from "@editor/utils/toolErrorHandler";
 import { exportToBlob } from "@editor/tools/pdfTextEditor/util/exportPdf";
+import { preloadFallbackFontBytes, emitFallbackTextObject } from "@editor/tools/pdfTextEditor/util/fallbackFont";
+import { PdfiumPageRenderer } from "@editor/tools/pdfTextEditor/pdfium/PdfiumPageRenderer";
+import {
+  getSystemOcrStatus,
+  isTauriDesktop,
+  recognizeSystemOcr,
+  type SystemOcrStatus,
+} from "@editor/components/cans/nativeFiles";
 import {
   assertEditorOcrAllowed,
   getEditorOcrBlockedReason,
@@ -49,12 +57,18 @@ export function useEditorOcr({
   const { checkCredits } = useCreditCheck("ocr", OCR_ENDPOINT);
   const { extractZipFiles } = useToolResources();
   const [running, setRunning] = useState(false);
+  const [nativeOcr, setNativeOcr] = useState<SystemOcrStatus | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const releaseLoadingRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
+    if (isTauriDesktop()) {
+      void getSystemOcrStatus().then((status) => {
+        if (mountedRef.current && status) setNativeOcr(status);
+      });
+    }
     return () => {
       mountedRef.current = false;
       requestRef.current?.abort();
@@ -66,12 +80,12 @@ export function useEditorOcr({
 
   const runOcr = useCallback(async () => {
     const doc = store.document;
+    const useNativeOcr = nativeOcr !== null && (!OCR_ENDPOINT || enabled !== true);
     if (
       !doc ||
       store.getState().loading ||
       requestRef.current ||
-      !OCR_ENDPOINT ||
-      enabled !== true
+      (!useNativeOcr && (!OCR_ENDPOINT || enabled !== true))
     )
       return;
     const token = store.currentLoadToken;
@@ -101,6 +115,69 @@ export function useEditorOcr({
     try {
       assertEditorOcrAllowed(doc, fileId, t);
       assertFilesNotBlocked([fileId ?? undefined]);
+      if (useNativeOcr && nativeOcr) {
+        await preloadFallbackFontBytes();
+        if (!isCurrent()) return;
+        const lang = nativeOcr.languages.includes("chi_sim+eng")
+          ? "chi_sim+eng"
+          : (nativeOcr.languages[0] ?? "eng");
+        const total = doc.pageCount;
+        for (let pageIndex = 0; pageIndex < total; pageIndex++) {
+          if (!isCurrent()) return;
+          store.setProgress({
+            stage: t("pdfTextEditor.inspector.ocrRunning", "Recognizing text..."),
+            current: pageIndex,
+            total,
+          });
+          const page = doc.page(pageIndex);
+          const maxDim = Math.min(8192, nativeOcr.maxDimension || 4096);
+          const scale = Math.max(
+            0.5,
+            Math.min(
+              2,
+              Math.sqrt(5_500_000 / Math.max(1, page.width * page.height)),
+              maxDim / Math.max(1, page.width, page.height),
+            ),
+          );
+          const image = await PdfiumPageRenderer.render(doc, page, scale);
+          if (!isCurrent()) return;
+          const lines = await recognizeSystemOcr(
+            image.width,
+            image.height,
+            lang,
+            image.data,
+          );
+          if (!isCurrent()) return;
+          for (const line of lines) {
+            const pdfX = line.x0 / scale;
+            const lineHeight = Math.max(6, (line.y1 - line.y0) / scale);
+            const pdfY = Math.max(
+              0,
+              page.height - line.y1 / scale + lineHeight * 0.15,
+            );
+            emitFallbackTextObject(
+              doc,
+              page,
+              line.text,
+              lineHeight * 0.85,
+              { r: 0, g: 0, b: 0, a: 0 },
+              pdfX,
+              pdfY,
+            );
+          }
+          if (lines.length > 0) page.markNeedsGenerate();
+        }
+        const { blob, filename } = await exportToBlob(doc, fileName);
+        if (!isCurrent()) return;
+        const outFile = new File([blob], fileName ?? filename, {
+          type: "application/pdf",
+        });
+        assertFilesNotBlocked([fileId ?? undefined]);
+        assertEditorOcrAllowed(doc, fileId, t);
+        await onComplete(outFile, isCurrent);
+        return;
+      }
+      if (!OCR_ENDPOINT) return;
       const creditError = await checkCredits(OCR_ENDPOINT);
       if (!isCurrent()) return;
       if (creditError) throw new Error(creditError);
@@ -185,6 +262,7 @@ export function useEditorOcr({
   }, [
     store,
     enabled,
+    nativeOcr,
     fileId,
     fileName,
     checkCredits,
@@ -197,7 +275,7 @@ export function useEditorOcr({
   return {
     runOcr,
     running,
-    available: enabled,
+    available: nativeOcr !== null ? true : enabled,
     blockedReason,
   };
 }

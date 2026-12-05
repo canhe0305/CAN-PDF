@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Box,
   Center,
@@ -39,6 +40,9 @@ import type { EditorStore } from "@editor/tools/pdfTextEditor/store/EditorStore"
 const DEFAULT_SCALE = 1.5;
 const DESKTOP_FIT_PAD_PX = 64;
 const MOBILE_FIT_PAD_PX = 16;
+const VIRTUALIZE_THRESHOLD = 12;
+const VIRTUAL_PAGE_GAP_PX = 20;
+const ZOOM_DEBOUNCE_MS = 120;
 
 // Custom workbench view: the contextual formatting toolbar as a bar across the
 // top, then the scrollable pages stack with editable overlays beneath.
@@ -52,9 +56,32 @@ export function PageStage() {
     store.selection.highlight.get(),
   );
   const [draggingFile, setDraggingFile] = useState(false);
+  const [zoomPreviewScale, setZoomPreviewScale] = useState<number | null>(null);
   const dragCountRef = useRef(0);
   const stageRootRef = useRef<HTMLDivElement | null>(null);
+  const scrollViewportRef = useRef<HTMLDivElement | null>(null);
   const isMobile = useIsMobile();
+
+  const baseScale = state.renderScale || DEFAULT_SCALE;
+  const zoomRatio = zoomPreviewScale !== null ? zoomPreviewScale / baseScale : 1;
+  const isVirtualized = state.pages.length > VIRTUALIZE_THRESHOLD;
+
+  const pageVirtualizer = useVirtualizer({
+    count: isVirtualized ? state.pages.length : 0,
+    getScrollElement: () => scrollViewportRef.current,
+    estimateSize: (index) => {
+      const page = state.pages[index];
+      if (!page) return 800;
+      return Math.round(page.height * baseScale) + VIRTUAL_PAGE_GAP_PX;
+    },
+    overscan: 2,
+  });
+
+  useEffect(() => {
+    if (isVirtualized) {
+      pageVirtualizer.measure();
+    }
+  }, [baseScale, isVirtualized, pageVirtualizer]);
 
   const pageHandlers = useMemo(() => pageViewHandlers(store), [store]);
 
@@ -64,35 +91,73 @@ export function PageStage() {
     [store],
   );
 
-  // Ctrl/Cmd+wheel zooms the document with requestAnimationFrame aggregation.
+  // Ctrl/Cmd+wheel previews zoom with GPU transform at 60fps around the cursor,
+  // then commits the full-resolution PDFium raster once scrolling pauses.
   useEffect(() => {
     const el = stageRootRef.current;
     if (!el) return;
     let pendingRaf = 0;
+    let commitTimer: ReturnType<typeof setTimeout> | null = null;
     let accumulatedDelta = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
+    let activeTargetScale: number | null = null;
+
+    const flushZoomPreview = () => {
+      pendingRaf = 0;
+      const currentBase = store.getState().renderScale || DEFAULT_SCALE;
+      const prevScale = activeTargetScale ?? currentBase;
+      const step = accumulatedDelta * 0.1;
+      accumulatedDelta = 0;
+      const nextScale = Math.min(
+        4,
+        Math.max(0.25, +(prevScale + step).toFixed(2)),
+      );
+      if (nextScale === prevScale) return;
+
+      const vp = scrollViewportRef.current;
+      if (vp) {
+        const rect = vp.getBoundingClientRect();
+        const cursorX = lastClientX - rect.left;
+        const cursorY = lastClientY - rect.top;
+        const factor = nextScale / prevScale;
+        vp.scrollTop = Math.max(0, (vp.scrollTop + cursorY) * factor - cursorY);
+        vp.scrollLeft = Math.max(
+          0,
+          (vp.scrollLeft + cursorX) * factor - cursorX,
+        );
+      }
+
+      activeTargetScale = nextScale;
+      setZoomPreviewScale(nextScale);
+
+      if (commitTimer) clearTimeout(commitTimer);
+      commitTimer = setTimeout(() => {
+        commitTimer = null;
+        const committed = activeTargetScale;
+        activeTargetScale = null;
+        setZoomPreviewScale(null);
+        if (committed !== null) {
+          store.setRenderScale(committed);
+        }
+      }, ZOOM_DEBOUNCE_MS);
+    };
 
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
       accumulatedDelta += e.deltaY < 0 ? 1 : -1;
 
       if (!pendingRaf) {
-        pendingRaf = requestAnimationFrame(() => {
-          pendingRaf = 0;
-          const current = store.getState().renderScale || 1.5;
-          const step = accumulatedDelta * 0.1;
-          accumulatedDelta = 0;
-          const next = Math.min(
-            4,
-            Math.max(0.25, +(current + step).toFixed(2)),
-          );
-          store.setRenderScale(next);
-        });
+        pendingRaf = requestAnimationFrame(flushZoomPreview);
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      if (commitTimer) clearTimeout(commitTimer);
       el.removeEventListener("wheel", onWheel);
     };
   }, [store, state.hasDocument, state.loading]);
@@ -215,6 +280,25 @@ export function PageStage() {
     (state.hasDocument
       ? t("pdfTextEditor.stage.renderingPreview", "Rendering preview")
       : t("pdfTextEditor.stage.loadingDocument", "Loading document"));
+
+  const renderPageItem = (page: (typeof state.pages)[number]) =>
+    store.document ? (
+      <PageView
+        key={page.pageIndex}
+        document={store.document}
+        store={store}
+        page={page}
+        scale={baseScale}
+        widthMode={state.widthMode}
+        showRulers={state.showRulers}
+        selectedRunIds={selection.runIds}
+        selectedImageIds={selection.imageIds}
+        selectedShapeIds={selection.shapeIds}
+        highlightedRunId={highlightedRunId}
+        selectedTextRange={selection.textRange}
+        {...pageHandlers}
+      />
+    ) : null;
 
   return (
     <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
@@ -350,7 +434,12 @@ export function PageStage() {
           </Center>
         )}
         <MarqueeSelector store={store} />
-        <ScrollArea h="100%" type="auto" data-testid="pdf-editor-stage">
+        <ScrollArea
+          h="100%"
+          type="auto"
+          viewportRef={scrollViewportRef}
+          data-testid="pdf-editor-stage"
+        >
           <Box
             py={isMobile ? "sm" : "lg"}
             onPointerDown={(e) => {
@@ -360,35 +449,55 @@ export function PageStage() {
               if (e.shiftKey) return;
               store.selection.clear();
             }}
+            style={
+              zoomRatio !== 1
+                ? {
+                    transform: `scale(${zoomRatio})`,
+                    transformOrigin: "top center",
+                    willChange: "transform",
+                  }
+                : undefined
+            }
             data-testid="pdf-editor-pages"
           >
-            <Stack gap={isMobile ? "sm" : "lg"} align="center">
-              {state.pages.map((page) =>
-                store.document ? (
-                  <PageView
-                    key={page.pageIndex}
-                    document={store.document}
-                    store={store}
-                    page={page}
-                    scale={state.renderScale || DEFAULT_SCALE}
-                    widthMode={state.widthMode}
-                    showRulers={state.showRulers}
-                    selectedRunIds={selection.runIds}
-                    selectedImageIds={selection.imageIds}
-                    selectedShapeIds={selection.shapeIds}
-                    highlightedRunId={highlightedRunId}
-                    selectedTextRange={selection.textRange}
-                    {...pageHandlers}
-                  />
-                ) : null,
-              )}
-            </Stack>
+            {isVirtualized ? (
+              <Box
+                pos="relative"
+                w="100%"
+                style={{ height: pageVirtualizer.getTotalSize() }}
+              >
+                {pageVirtualizer.getVirtualItems().map((vItem) => {
+                  const page = state.pages[vItem.index];
+                  if (!page || !store.document) return null;
+                  return (
+                    <Box
+                      key={page.pageIndex}
+                      pos="absolute"
+                      top={0}
+                      left={0}
+                      w="100%"
+                      style={{
+                        transform: `translateY(${vItem.start}px)`,
+                        display: "flex",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {renderPageItem(page)}
+                    </Box>
+                  );
+                })}
+              </Box>
+            ) : (
+              <Stack gap={isMobile ? "sm" : "lg"} align="center">
+                {state.pages.map((page) => renderPageItem(page))}
+              </Stack>
+            )}
           </Box>
         </ScrollArea>
         {state.hasDocument && (
           <ZoomPill
             store={store}
-            renderScale={state.renderScale}
+            renderScale={zoomPreviewScale ?? state.renderScale}
             pages={state.pages}
             fitPaddingPx={isMobile ? MOBILE_FIT_PAD_PX : DESKTOP_FIT_PAD_PX}
             compact={isMobile}

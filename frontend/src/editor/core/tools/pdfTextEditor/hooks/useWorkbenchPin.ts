@@ -62,6 +62,13 @@ export function useWorkbenchPin({
   );
   const takeOverRef = useRef(takeOverScreen);
   takeOverRef.current = takeOverScreen;
+  // unregisterCustomWorkbenchView changes identity whenever navigation state does
+  // (e.g. the document turning dirty). Depending on it re-ran this effect on the
+  // first edit: the view was unregistered for a moment, the workbench guard saw a
+  // missing view, bounced to the default workbench and raised the unsaved-changes
+  // dialog by itself. Read it through a ref so the view only unregisters on unmount.
+  const unregisterRef = useRef(unregisterCustomWorkbenchView);
+  unregisterRef.current = unregisterCustomWorkbenchView;
   useEffect(() => {
     const v = viewRef.current;
     register(takeOverRef.current);
@@ -69,11 +76,10 @@ export function useWorkbenchPin({
     setLeftPanelView("toolContent");
     return () => {
       clearCustomWorkbenchViewData(v.workbenchViewId);
-      unregisterCustomWorkbenchView(v.workbenchViewId);
+      unregisterRef.current(v.workbenchViewId);
     };
   }, [
     register,
-    unregisterCustomWorkbenchView,
     setCustomWorkbenchViewData,
     clearCustomWorkbenchViewData,
     setLeftPanelView,

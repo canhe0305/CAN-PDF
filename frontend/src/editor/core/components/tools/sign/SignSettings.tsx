@@ -137,6 +137,7 @@ const SignSettings = ({
   const lastSyncedTextDraft = useRef<SignatureDrafts["text"] | null>(null);
   const lastAppliedPlacementKey = useRef<string | null>(null);
   const previousFileIndexRef = useRef(activeFileIndex);
+  const wasPlacementModeRef = useRef(isPlacementMode);
   const {
     savedSignatures,
     isAtCapacity: isSavedSignatureLimitReached,
@@ -873,6 +874,17 @@ const SignSettings = ({
     imageSignatureData,
     onParameterChange,
   ]);
+
+  useEffect(() => {
+    if (
+      wasPlacementModeRef.current &&
+      !isPlacementMode &&
+      shouldEnablePlacement
+    ) {
+      setPlacementManuallyPaused(true);
+    }
+    wasPlacementModeRef.current = isPlacementMode;
+  }, [isPlacementMode, shouldEnablePlacement]);
 
   useEffect(() => {
     if (!shouldEnablePlacement) {

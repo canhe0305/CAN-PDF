@@ -13,6 +13,7 @@ import {
   rememberPdfAccess,
 } from "@editor/services/pdfAccessService";
 import { useFileContext, useFileSelection } from "@editor/contexts/FileContext";
+import { useNavigationGuard } from "@editor/contexts/NavigationContext";
 import { useViewer } from "@editor/contexts/ViewerContext";
 import { useToolWorkflowActions } from "@editor/contexts/ToolWorkflowContext";
 import { createStirlingFilesAndStubs } from "@editor/services/fileStubHelpers";
@@ -103,6 +104,10 @@ export default function PdfTextEditor(_props: BaseToolProps) {
   const { addFiles, consumeFiles, selectors } = useFileContext();
   const { setSelectedFiles } = useFileSelection();
   const { handleToolSelect } = useToolWorkflowActions();
+  const {
+    registerNavigationWarningHandlers,
+    unregisterNavigationWarningHandlers,
+  } = useNavigationGuard();
   // Saving replaces the workbench file, so for a moment the selection points at
   // a file the editor has not adopted yet. Auto-load must sit that out.
   const [applying, setApplying] = useState(false);
@@ -243,9 +248,9 @@ export default function PdfTextEditor(_props: BaseToolProps) {
   });
 
   const doSave = useCallback(
-    async (download: boolean) => {
+    async (download: boolean): Promise<boolean> => {
       if (!store.document || savingRef.current || store.getState().loading)
-        return;
+        return false;
       savingRef.current = true;
       store.setError(null);
       const sourceId = sourceFileIdRef.current;
@@ -266,22 +271,46 @@ export default function PdfTextEditor(_props: BaseToolProps) {
         // download dialog meant cancelling it silently discarded the save.
         assertFilesNotBlocked([sourceId ?? undefined]);
         const saved = await applyToWorkbench(blob, filename);
-        if (!saved) return;
+        if (!saved) return false;
         store.markSaved(exported);
         if (download) {
           assertFilesNotBlocked([sourceId ?? undefined]);
           await downloadFile({ data: saved, filename });
         }
+        return true;
       } catch (err) {
         // Surface the failure instead of silently dropping it - the user
         // must not believe a broken save succeeded.
         store.setError(err instanceof Error ? err.message : String(err));
+        return false;
       } finally {
         savingRef.current = false;
       }
     },
     [store, openedFileName, applyToWorkbench],
   );
+
+  useEffect(() => {
+    registerNavigationWarningHandlers({
+      onApplyAndContinue: async () => {
+        if (!store.getState().dirty) return;
+        const ok = await doSave(false);
+        if (!ok) {
+          throw new Error(
+            store.getState().error ??
+              t("pdfTextEditor.error.applyFailed", "Could not apply edits"),
+          );
+        }
+      },
+    });
+    return () => unregisterNavigationWarningHandlers();
+  }, [
+    doSave,
+    registerNavigationWarningHandlers,
+    store,
+    t,
+    unregisterNavigationWarningHandlers,
+  ]);
 
   // Which action the risk modal is currently gating.
   const pendingDownloadRef = useRef(false);

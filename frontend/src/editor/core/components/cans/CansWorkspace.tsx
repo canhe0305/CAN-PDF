@@ -13,54 +13,71 @@ import {
 import { useToolWorkflow } from "@editor/contexts/ToolWorkflowContext";
 import { useViewer } from "@editor/contexts/ViewerContext";
 import { useEditorSession } from "@editor/tools/pdfTextEditor/store/EditorSession";
-import { useWorkbenchBar } from "@editor/contexts/WorkbenchBarContext";
 import { downloadFile } from "@editor/services/downloadService";
 import { Icon } from "@editor/ui/Icon";
 import Workbench from "@editor/components/layout/Workbench";
 import RightSidebar from "@editor/components/tools/RightSidebar";
 import NavigationWarningModal from "@editor/components/shared/NavigationWarningModal";
+import { UnsavedChangesDialog } from "@editor/components/shared/UnsavedChangesDialog";
+import { useCansModeWorkflow } from "@editor/components/cans/useCansModeWorkflow";
 import { usePreferences } from "@editor/contexts/PreferencesContext";
+import {
+  getLaunchPdfPath,
+  invokeTauri,
+  isTauriDesktop,
+  loadRecentFiles,
+  readLocalPdfFile,
+  recordRecentFile,
+  removeRecentFile,
+  writeLocalPdfAtomic,
+  type RecentPdfEntry,
+} from "@editor/components/cans/nativeFiles";
 import "@editor/components/cans/workspace.css";
-
-type TauriBridge = {
-  invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-};
-
-function invokeTauri(cmd: string, args?: Record<string, unknown>) {
-  if (typeof window === "undefined") return Promise.resolve();
-  const bridge = (window as unknown as { __TAURI_INTERNALS__?: TauriBridge })
-    .__TAURI_INTERNALS__;
-  if (!bridge || typeof bridge.invoke !== "function") return Promise.resolve();
-  return bridge.invoke(cmd, args);
-}
 
 /** Workspace chrome delegates edits, history and exports to Stirling. */
 export function CansWorkspace() {
   const { t } = useTranslation();
-  const { activeFiles } = useFileContext();
+  const { activeFiles, selectors } = useFileContext();
   const { actions: fileActions } = useFileActions();
   const { addFiles } = useFileHandler();
   const { actions } = useNavigationActions();
-  const { requestNavigation } = useNavigationGuard();
+  const {
+    requestNavigation,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    navigationWarningHandlersRef,
+  } = useNavigationGuard();
   const { workbench } = useNavigationState();
   const { handleToolSelect, selectedToolKey } = useToolWorkflow();
   const viewer = useViewer();
   const editor = useEditorSession();
-  const { viewFileActions } = useWorkbenchBar();
   const { updatePreference } = usePreferences();
   const picker = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [dragOver, setDragOver] = useState(false);
-  const isDesktop =
-    typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const [activeDiskPath, setActiveDiskPath] = useState<string | null>(null);
+  const [recentFiles, setRecentFiles] = useState<RecentPdfEntry[]>(() =>
+    loadRecentFiles(),
+  );
+  const isDesktop = isTauriDesktop();
   const activeId = editor ? editor.fileId : viewer.activeFileId;
   const file =
     activeFiles.find((item) => item.fileId === activeId) ??
     (editor ? undefined : activeFiles[0]);
   const currentName = editor?.fileName ?? file?.name;
   const hasFiles = activeFiles.length > 0;
+  const modeWorkflow = useCansModeWorkflow({
+    hasFiles,
+    saving,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    navigationWarningHandlersRef,
+    requestNavigation,
+    onError: setNotice,
+  });
+  const { markSavedToDisk } = modeWorkflow;
   useEffect(() => {
     document.documentElement.dataset.cans = "true";
     updatePreference("theme", "light");
@@ -72,66 +89,157 @@ export function CansWorkspace() {
     document.title = currentName ? `${currentName} — CAN PDF` : "CAN PDF";
   }, [currentName]);
   const openFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], diskPath: string | null = null) => {
       if (!files.length || opening) return;
       if (files.some((item) => !item.name.toLowerCase().endsWith(".pdf"))) {
         setNotice(t("cans.pdfOnly", "请选择 PDF 文件。"));
         return;
       }
       if (editor?.pickDiskFile && files.length === 1) {
+        setActiveDiskPath(diskPath);
+        if (diskPath) {
+          setRecentFiles(recordRecentFile(diskPath, files[0]?.name));
+        }
         editor.pickDiskFile(files[0]);
         return;
       }
       requestNavigation(() => {
+        setActiveDiskPath(diskPath);
+        if (diskPath) {
+          setRecentFiles(recordRecentFile(diskPath, files[0]?.name));
+        }
         setOpening(true);
         setNotice("");
+        markSavedToDisk();
         void addFiles(files)
           .then(() => actions.setWorkbench("viewer"))
           .catch((error) => setNotice(String(error)))
           .finally(() => setOpening(false));
       });
     },
-    [actions, addFiles, editor, opening, requestNavigation, t],
+    [
+      actions,
+      addFiles,
+      editor,
+      markSavedToDisk,
+      opening,
+      requestNavigation,
+      t,
+    ],
   );
-  const save = useCallback(async () => {
-    if ((!file && !editor) || saving) return;
+  const openDiskPath = useCallback(
+    async (path: string) => {
+      if (opening) return;
+      setOpening(true);
+      setNotice("");
+      try {
+        const diskFile = await readLocalPdfFile(path);
+        if (editor?.pickDiskFile) {
+          setActiveDiskPath(path);
+          setRecentFiles(recordRecentFile(path, diskFile.name));
+          editor.pickDiskFile(diskFile);
+          return;
+        }
+        requestNavigation(() => {
+          setActiveDiskPath(path);
+          setRecentFiles(recordRecentFile(path, diskFile.name));
+          markSavedToDisk();
+          void addFiles([diskFile])
+            .then(() => actions.setWorkbench("viewer"))
+            .catch((error) => setNotice(String(error)));
+        });
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : String(error));
+      } finally {
+        setOpening(false);
+      }
+    },
+    [
+      actions,
+      addFiles,
+      editor,
+      markSavedToDisk,
+      opening,
+      requestNavigation,
+    ],
+  );
+  const launchHandledRef = useRef(false);
+  useEffect(() => {
+    if (!isDesktop || launchHandledRef.current) return;
+    launchHandledRef.current = true;
+    void getLaunchPdfPath()
+      .then((launchPath) => {
+        if (launchPath) void openDiskPath(launchPath);
+      })
+      .catch(() => {
+        /* ignore launch-arg failures */
+      });
+  }, [isDesktop, openDiskPath]);
+  const save = useCallback(async (): Promise<boolean> => {
+    if ((!file && !editor) || saving) return false;
     setSaving(true);
     setNotice("");
     try {
-      if (editor) {
+      if (editor && (!isDesktop || !activeDiskPath)) {
         editor.download();
-        return;
+        modeWorkflow.markSavedToDisk();
+        return true;
       }
-      if (!file) return;
-      if (workbench === "viewer") {
-        const bytes = await viewer.exportActions?.saveAsCopy?.();
-        if (!bytes)
+      const { ok, committed } = await modeWorkflow.commitCurrentModeToMemory();
+      if (!ok) {
+        throw new Error(t("cans.saveFromViewer", "请先应用当前修改后再保存。"));
+      }
+      const latestFiles = selectors?.getFiles?.() ?? activeFiles;
+      const latestFile =
+        latestFiles.find((item) => item.fileId === activeId) ??
+        latestFiles[0] ??
+        file;
+      let blob: Blob;
+      const filename = latestFile?.name ?? currentName ?? "document.pdf";
+      if (!committed && workbench === "viewer" && viewer.exportActions?.saveAsCopy) {
+        const bytes = await viewer.exportActions.saveAsCopy();
+        if (bytes) {
+          blob = new Blob([bytes], { type: "application/pdf" });
+        } else if (latestFile) {
+          blob = latestFile;
+        } else {
           throw new Error(t("cans.notReady", "文档尚未准备好，请稍后重试。"));
-        await downloadFile({
-          data: new Blob([bytes], { type: "application/pdf" }),
-          filename: file.name,
-        });
+        }
+      } else if (latestFile) {
+        blob = latestFile;
       } else {
-        const exports = await viewFileActions?.getExportFiles?.();
-        if (!exports)
-          throw new Error(t("cans.saveFromViewer", "请切换到阅读视图后保存。"));
-        for (const entry of exports)
-          await downloadFile({ data: entry.file, filename: entry.file.name });
+        throw new Error(t("cans.notReady", "文档尚未准备好，请稍后重试。"));
       }
+      if (isDesktop && activeDiskPath) {
+        await writeLocalPdfAtomic(activeDiskPath, blob);
+        modeWorkflow.markSavedToDisk();
+        setNotice(t("cans.savedToFile", "已保存到原文件。"));
+        return true;
+      }
+      await downloadFile({ data: blob, filename });
+      modeWorkflow.markSavedToDisk();
       setNotice(
         t("cans.downloadStarted", "已生成 PDF 下载，请确认文件已保存。"),
       );
+      return true;
     } catch (error) {
-      setNotice(String(error));
+      setNotice(error instanceof Error ? error.message : String(error));
+      return false;
     } finally {
       setSaving(false);
     }
   }, [
+    activeDiskPath,
+    activeFiles,
+    activeId,
+    currentName,
     editor,
     file,
+    isDesktop,
+    modeWorkflow,
     saving,
+    selectors,
     t,
-    viewFileActions,
     viewer.exportActions,
     workbench,
   ]);
@@ -161,12 +269,56 @@ export function CansWorkspace() {
         event.preventDefault();
         void save();
       }
+      if (event.code === "KeyE" && !isInput && hasFiles) {
+        event.preventDefault();
+        if (selectedToolKey === "pdfTextEditor") {
+          void modeWorkflow.switchMode(() => {
+            actions.setSelectedTool(null);
+            actions.setWorkbench("viewer");
+          });
+        } else {
+          void modeWorkflow.switchMode(() => handleToolSelect("pdfTextEditor"));
+        }
+      }
+      if (event.code === "KeyW" && !isInput && hasFiles) {
+        event.preventDefault();
+        modeWorkflow.requestClose(() => {
+          if (file) {
+            void fileActions
+              .removeFiles([file.fileId])
+              .catch((error) => setNotice(String(error)));
+          }
+          setActiveDiskPath(null);
+          actions.setSelectedTool(null);
+          actions.setWorkbench("viewer");
+        });
+      }
+      if (
+        event.code === "KeyF" &&
+        !isInput &&
+        hasFiles &&
+        selectedToolKey !== "pdfTextEditor"
+      ) {
+        event.preventDefault();
+        viewer.searchInterfaceActions?.open?.();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editor, save]);
+  }, [
+    actions,
+    editor,
+    file,
+    fileActions,
+    handleToolSelect,
+    hasFiles,
+    modeWorkflow,
+    save,
+    selectedToolKey,
+    viewer.searchInterfaceActions,
+  ]);
   const changeView = (view: "viewer" | "pageEditor") =>
-    requestNavigation(() => {
+    void modeWorkflow.switchMode(() => {
       actions.setSelectedTool(null);
       actions.setWorkbench(view);
     });
@@ -219,6 +371,59 @@ export function CansWorkspace() {
         }}
       >
         <span className="cans-wordmark">CAN PDF</span>
+        {hasFiles && activeFiles.length > 1 && (
+          <div
+            className="cans-tabs"
+            role="tablist"
+            aria-label={t("cans.openTabs", "已打开文档")}
+          >
+            {activeFiles.map((tabFile, index) => {
+              const isActive = tabFile.fileId === activeId;
+              return (
+                <div
+                  key={tabFile.fileId}
+                  className="cans-tab"
+                  data-active={isActive}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className="cans-tab-btn"
+                    title={tabFile.name}
+                    onClick={() => {
+                      if (isActive) return;
+                      if (editor?.pickFile) {
+                        setActiveDiskPath(null);
+                        editor.pickFile(tabFile);
+                      } else {
+                        viewer.setActiveFileIndex?.(index);
+                      }
+                    }}
+                  >
+                    <span>{tabFile.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cans-tab-close"
+                    aria-label={t("cans.closeTab", "关闭标签页 {{name}}", {
+                      name: tabFile.name,
+                    })}
+                    onClick={() =>
+                      modeWorkflow.requestClose(() => {
+                        void fileActions
+                          .removeFiles([tabFile.fileId])
+                          .catch((error) => setNotice(String(error)));
+                      })
+                    }
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {hasFiles && (
           <>
             <span className="cans-file">
@@ -227,11 +432,12 @@ export function CansWorkspace() {
               <button
                 aria-label={t("cans.closeFile", "关闭文档")}
                 onClick={() =>
-                  requestNavigation(() => {
+                  modeWorkflow.requestClose(() => {
                     if (file)
                       void fileActions
                         .removeFiles([file.fileId])
                         .catch((error) => setNotice(String(error)));
+                    setActiveDiskPath(null);
                     actions.setSelectedTool(null);
                     actions.setWorkbench("viewer");
                   })
@@ -280,7 +486,7 @@ export function CansWorkspace() {
               aria-label={t("cans.close", "关闭")}
               title={t("cans.close", "关闭")}
               onClick={() => {
-                requestNavigation(() => {
+                modeWorkflow.requestClose(() => {
                   void invokeTauri("app_close");
                 });
               }}
@@ -309,6 +515,40 @@ export function CansWorkspace() {
             <Icon name="shield-check" size={16} />
             {t("cans.local", "文档在本机处理")}
           </small>
+          {isDesktop && recentFiles.length > 0 && (
+            <section
+              className="cans-recent"
+              aria-label={t("cans.recentFiles", "最近打开")}
+            >
+              <div className="cans-recent-title">
+                {t("cans.recentFiles", "最近打开")}
+              </div>
+              <ul>
+                {recentFiles.map((entry) => (
+                  <li key={entry.path}>
+                    <button
+                      type="button"
+                      className="cans-recent-item"
+                      disabled={opening}
+                      onClick={() => void openDiskPath(entry.path)}
+                    >
+                      <Icon name="file-text" size={15} />
+                      <span className="cans-recent-name">{entry.name}</span>
+                      <span className="cans-recent-path">{entry.path}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cans-recent-remove"
+                      aria-label={t("cans.removeRecent", "移除记录")}
+                      onClick={() => setRecentFiles(removeRecentFile(entry.path))}
+                    >
+                      <Icon name="x" size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </main>
       ) : (
         <>
@@ -318,6 +558,7 @@ export function CansWorkspace() {
           >
             <button
               aria-pressed={!selectedToolKey && workbench === "viewer"}
+              disabled={modeWorkflow.switchingMode}
               onClick={() => changeView("viewer")}
             >
               <Icon name="book-open" size={18} />
@@ -325,13 +566,21 @@ export function CansWorkspace() {
             </button>
             <button
               aria-pressed={selectedToolKey === "pdfTextEditor"}
-              onClick={() => handleToolSelect("pdfTextEditor")}
+              disabled={modeWorkflow.switchingMode}
+              onClick={() => {
+                if (selectedToolKey !== "pdfTextEditor") {
+                  void modeWorkflow.switchMode(() =>
+                    handleToolSelect("pdfTextEditor"),
+                  );
+                }
+              }}
             >
               <Icon name="file-pen" size={18} />
               {t("cans.edit", "编辑原文")}
             </button>
             <button
               aria-pressed={workbench === "pageEditor"}
+              disabled={modeWorkflow.switchingMode}
               onClick={() => changeView("pageEditor")}
             >
               <Icon name="layers" size={18} />
@@ -339,11 +588,14 @@ export function CansWorkspace() {
             </button>
             <button
               aria-pressed={selectedToolKey === "sign"}
+              disabled={modeWorkflow.switchingMode}
               onClick={() => {
                 if (selectedToolKey === "sign") {
-                  actions.setSelectedTool(null);
+                  void modeWorkflow.switchMode(() =>
+                    actions.setSelectedTool(null),
+                  );
                 } else {
-                  handleToolSelect("sign");
+                  void modeWorkflow.switchMode(() => handleToolSelect("sign"));
                 }
               }}
             >
@@ -387,6 +639,29 @@ export function CansWorkspace() {
         <div className="cans-drop" aria-hidden="true">
           {t("cans.drop", "松开以打开 PDF")}
         </div>
+      )}
+      {modeWorkflow.pendingCloseAction !== null && (
+        <UnsavedChangesDialog
+          opened
+          saving={saving}
+          title={t("cans.closeUnsaved.title", "文档尚未保存到本地")}
+          body={t(
+            "cans.closeUnsaved.body",
+            "您对当前 PDF 的修改还未保存到本地文件。关闭前要先保存吗？",
+          )}
+          saveLabel={t("cans.closeUnsaved.saveAndClose", "保存并关闭")}
+          keepWorkingLabel={t("cans.closeUnsaved.keepEditing", "继续编辑")}
+          discardLabel={t(
+            "cans.closeUnsaved.discardAndClose",
+            "不保存直接关闭",
+          )}
+          onKeepWorking={modeWorkflow.clearPendingClose}
+          onSave={async () => {
+            const ok = await save();
+            if (ok) modeWorkflow.finishCloseWithoutSave();
+          }}
+          onDiscard={modeWorkflow.finishCloseWithoutSave}
+        />
       )}
       <NavigationWarningModal />
     </div>

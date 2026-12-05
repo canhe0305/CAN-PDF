@@ -9,9 +9,49 @@ const MAX_DPR = 3;
 // device ratio multiply together, and a poster-sized page at that product can
 // otherwise ask the wasm heap for gigabytes.
 const MAX_RASTER_PIXELS = 32_000_000;
+const MAX_CACHE_ENTRIES = 24;
+
+const renderCache = new Map<string, ImageData>();
+
+function cacheKey(
+  docPtr: number,
+  pageIndex: number,
+  revision: number,
+  scale: number,
+): string {
+  return `${docPtr}:${pageIndex}:${revision}:${Math.round(scale * 1000)}`;
+}
+
+function getCached(key: string): ImageData | undefined {
+  const hit = renderCache.get(key);
+  if (!hit) return undefined;
+  renderCache.delete(key);
+  renderCache.set(key, hit);
+  return hit;
+}
+
+function putCached(key: string, image: ImageData): void {
+  if (renderCache.has(key)) {
+    renderCache.delete(key);
+  } else if (renderCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = renderCache.keys().next().value;
+    if (oldest !== undefined) renderCache.delete(oldest);
+  }
+  renderCache.set(key, image);
+}
 
 /** Renders pages to bitmaps for the on-screen preview. */
 export class PdfiumPageRenderer {
+  static evictDocument(docPtr: number): void {
+    const prefix = `${docPtr}:`;
+    for (const key of [...renderCache.keys()]) {
+      if (key.startsWith(prefix)) renderCache.delete(key);
+    }
+  }
+
+  static clearCache(): void {
+    renderCache.clear();
+  }
   static rasterSize(
     pageWidth: number,
     pageHeight: number,
@@ -46,6 +86,10 @@ export class PdfiumPageRenderer {
     page: Page,
     scale: number,
   ): Promise<ImageData> {
+    const key = cacheKey(doc.docPtr, page.index, page.revision, scale);
+    const cached = getCached(key);
+    if (cached) return cached;
+
     const m = doc.module;
     // No flush: FPDF_RenderPageBitmap draws from the in-memory object list, so
     // the preview is current without rewriting the content stream.
@@ -110,19 +154,26 @@ export class PdfiumPageRenderer {
 
       const bufferPtr = m.FPDFBitmap_GetBuffer(bitmapPtr);
       const stride = m.FPDFBitmap_GetStride(bitmapPtr);
-      const pixels = new Uint8ClampedArray(w * h * 4);
+      const rowBytes = w * 4;
+      const pixels = new Uint8ClampedArray(rowBytes * h);
       const heap = new Uint8Array(
         (m.pdfium.wasmExports as unknown as { memory: WebAssembly.Memory })
           .memory.buffer,
         bufferPtr,
         stride * h,
       );
-      for (let y = 0; y < h; y++) {
-        const srcRow = y * stride;
-        const dstRow = y * w * 4;
-        pixels.set(heap.subarray(srcRow, srcRow + w * 4), dstRow);
+      if (stride === rowBytes) {
+        pixels.set(heap);
+      } else {
+        for (let y = 0; y < h; y++) {
+          const srcRow = y * stride;
+          const dstRow = y * rowBytes;
+          pixels.set(heap.subarray(srcRow, srcRow + rowBytes), dstRow);
+        }
       }
-      return new ImageData(pixels, w, h);
+      const image = new ImageData(pixels, w, h);
+      putCached(key, image);
+      return image;
     } finally {
       m.FPDFBitmap_Destroy(bitmapPtr);
     }

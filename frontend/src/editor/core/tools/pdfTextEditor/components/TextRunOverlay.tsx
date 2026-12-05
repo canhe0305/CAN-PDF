@@ -57,6 +57,8 @@ const SETTLE_MS = 400;
 
 const STALL_MS = 250;
 
+const EDIT_COMMIT_DEBOUNCE_MS = 160;
+
 // Idle time before a wrap-mode run re-wraps. This has to be longer than the gap
 // between keystrokes: a reflow physically moves the glyph objects, so one that
 // lands mid-burst drags the text - and the caret - out from under the user.
@@ -334,8 +336,8 @@ interface TextRunOverlayProps {
  */
 type EdgeZone = "move" | "resize" | null;
 
-/** Grab band around the box, in CSS px. Matches the visible ring's reach. */
-const EDGE_PX = 7;
+/** Grab band around the box, in CSS px, scaled down for small/dense runs. */
+const EDGE_PX = 5;
 
 /**
  * Classify a pointer position against the run's own box.
@@ -351,10 +353,13 @@ function edgeZoneAt(
   canResize: boolean,
 ): EdgeZone {
   const r = el.getBoundingClientRect();
-  const nearLeft = clientX - r.left <= EDGE_PX;
-  const nearRight = r.right - clientX <= EDGE_PX;
-  const nearTop = clientY - r.top <= EDGE_PX;
-  const nearBottom = r.bottom - clientY <= EDGE_PX;
+  if (r.height < 10 || r.width < 16) return null;
+  const edgeX = Math.min(EDGE_PX, Math.floor(r.width * 0.12));
+  const edgeY = r.height < 22 ? 0 : Math.min(4, Math.floor(r.height * 0.18));
+  const nearLeft = edgeX > 0 && clientX - r.left <= edgeX;
+  const nearRight = edgeX > 0 && r.right - clientX <= edgeX;
+  const nearTop = edgeY > 0 && clientY - r.top <= edgeY;
+  const nearBottom = edgeY > 0 && r.bottom - clientY <= edgeY;
   if (canResize && nearRight && !nearTop && !nearBottom) return "resize";
   if (nearTop || nearBottom || nearLeft || nearRight) return "move";
   return null;
@@ -411,7 +416,43 @@ export function TextRunOverlay({
   };
   const [editTick, setEditTick] = useState(0);
   const [stalled, setStalled] = useState(false);
+  const [editingLive, setEditingLive] = useState(false);
   const editedAtRevisionRef = useRef(-1);
+  const pendingEditTextRef = useRef<string | null>(null);
+  const editCommitTimerRef = useRef<number | null>(null);
+  const onEditRef = useRef(onEdit);
+  onEditRef.current = onEdit;
+
+  const clearEditTimer = () => {
+    if (editCommitTimerRef.current !== null) {
+      window.clearTimeout(editCommitTimerRef.current);
+      editCommitTimerRef.current = null;
+    }
+  };
+
+  const flushPendingEdit = () => {
+    clearEditTimer();
+    const pending = pendingEditTextRef.current;
+    if (pending !== null) {
+      pendingEditTextRef.current = null;
+      onEditRef.current(pending);
+    }
+  };
+
+  const scheduleEdit = (text: string) => {
+    pendingEditTextRef.current = text;
+    clearEditTimer();
+    editCommitTimerRef.current = window.setTimeout(() => {
+      editCommitTimerRef.current = null;
+      const latest = pendingEditTextRef.current;
+      if (latest !== null) {
+        pendingEditTextRef.current = null;
+        onEditRef.current(latest);
+      }
+    }, EDIT_COMMIT_DEBOUNCE_MS);
+  };
+
+  useEffect(() => () => flushPendingEdit(), []);
   // Keystrokes taken since the engine last measured this run, and when the
   // overlay's glyphs first came due because of them.
   const guessedEditsRef = useRef(0);
@@ -601,6 +642,9 @@ export function TextRunOverlay({
       pageRevision > editedAtRevisionRef.current
     ) {
       setStalled(false);
+      if (pendingEditTextRef.current === null) {
+        setEditingLive(false);
+      }
       return;
     }
     if (guessedEditsRef.current < GUESSED_EDITS_BEFORE_MASK) return;
@@ -679,7 +723,7 @@ export function TextRunOverlay({
   const flowLeft = anchor.x * scale;
 
   const invisible = run.renderMode === RENDER_MODE_INVISIBLE;
-  const showsGlyphs = (dragging || stalled) && !invisible;
+  const showsGlyphs = (dragging || stalled || editingLive) && !invisible;
 
   const singleLine = (run.paragraphLineCount ?? 1) <= 1;
   const fit =
@@ -889,12 +933,11 @@ export function TextRunOverlay({
         e.stopPropagation();
         // Locked runs are inert: no select, no drag, no edit.
         if (run.locked) return;
-        const zone = edgeZoneAt(
-          e.currentTarget,
-          e.clientX,
-          e.clientY,
-          canResize,
-        );
+        // Only check edge drag/resize zones once the run is already selected so
+        // clicking into small or dense text always places the text caret.
+        const zone = selected
+          ? edgeZoneAt(e.currentTarget, e.clientX, e.clientY, canResize)
+          : null;
         if (zone === "resize" && onResize) {
           e.preventDefault();
           e.currentTarget.blur();
@@ -978,6 +1021,8 @@ export function TextRunOverlay({
         }
       }}
       onBlur={(e) => {
+        flushPendingEdit();
+        setEditingLive(false);
         setTouched(false);
         setMaskColor(null);
         setFocused(false);
@@ -1025,15 +1070,21 @@ export function TextRunOverlay({
       }}
       onCompositionStart={() => {
         composingRef.current = true;
+        setTouched(true);
+        setEditingLive(true);
       }}
       onCompositionEnd={(e) => {
         composingRef.current = false;
         // Commit the composed string once, like onInput's non-IME path.
+        clearEditTimer();
+        pendingEditTextRef.current = null;
+        editedAtRevisionRef.current = pageRevision ?? -1;
         const el = e.currentTarget;
         onEdit(readOverlayText(el).replace(/\u00A0/g, " "));
       }}
       onInput={(e) => {
         setTouched(true);
+        setEditingLive(true);
         setEditTick((n) => n + 1);
         editedAtRevisionRef.current = pageRevision ?? -1;
         // Skip intermediate IME steps; compositionend commits the result.
@@ -1048,7 +1099,7 @@ export function TextRunOverlay({
         // soft-wraps.
         const raw = readOverlayText(el);
         const text = raw.replace(/\u00A0/g, " ");
-        onEdit(text);
+        scheduleEdit(text);
         // No per-keystroke reflow: while focused, the box is CAPPED to the page
         // and wraps via CSS, so the editing view is always on-page.
       }}
@@ -1058,8 +1109,11 @@ export function TextRunOverlay({
         setEdgeZone(null);
       }}
       onPointerMove={(e) => {
-        // Only while idle: mid-drag the cursor is owned by the gesture.
-        if (run.locked || dragging) return;
+        // Only while selected and idle: mid-drag the cursor is owned by the gesture.
+        if (run.locked || dragging || !selected) {
+          if (edgeZone !== null) setEdgeZone(null);
+          return;
+        }
         if (resizeWidthPx !== null) return;
         setEdgeZone(
           edgeZoneAt(e.currentTarget, e.clientX, e.clientY, canResize),
@@ -1134,7 +1188,7 @@ export function TextRunOverlay({
         outline: run.locked
           ? hovered || selected
             ? "1px solid rgba(120,120,120,0.55)"
-            : "1px dashed transparent"
+            : "1px dashed rgba(120,120,120,0.2)"
           : dragging
             ? "2px solid #2c7be5"
             : selected
@@ -1142,8 +1196,8 @@ export function TextRunOverlay({
                 ? "2px solid #2c7be5"
                 : "1px solid #2c7be5"
               : hovered
-                ? "1px dashed rgba(44,123,229,0.5)"
-                : "1px dashed transparent",
+                ? "1px dashed rgba(44,123,229,0.55)"
+                : "1px dashed rgba(63,72,67,0.22)",
         // The cursor is the affordance: the box advertises move/resize on the
         // frame and keeps the I-beam over the text.
         cursor: run.locked

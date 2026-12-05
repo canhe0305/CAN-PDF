@@ -57,6 +57,56 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   letter-spacing: -1.3px;
   flex-shrink: 0;
 }
+.cans-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(42vw, 480px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  app-region: no-drag;
+}
+.cans-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cans-tab {
+  display: inline-flex;
+  align-items: center;
+  max-width: 170px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text-muted);
+  transition: background 0.12s, color 0.12s;
+}
+.cans-tab[data-active="true"] {
+  background: var(--p-cans-soft);
+  color: var(--c-text);
+}
+.cans-tab-btn {
+  min-width: 0;
+  padding: 5px 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+.cans-tab-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cans-tab-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-right: 3px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-muted);
+}
+.cans-tab-close:hover {
+  color: var(--c-text);
+}
 .cans-file {
   display: flex;
   align-items: center;
@@ -159,6 +209,68 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   color: var(--c-text-muted);
   font-size: 12px;
 }
+.cans-recent {
+  margin-top: 30px;
+  width: min(460px, 90vw);
+  text-align: left;
+}
+.cans-recent-title {
+  font-size: 11px;
+  color: var(--c-text-muted);
+  margin-bottom: 8px;
+  padding-left: 8px;
+}
+.cans-recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cans-recent li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9px;
+  transition: background 0.12s;
+}
+.cans-recent li:hover {
+  background: var(--p-cans-soft);
+}
+.cans-recent-item {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--c-text);
+  font-size: 13px;
+}
+.cans-recent-name {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.cans-recent-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-muted);
+  font-size: 11px;
+  margin-left: auto;
+}
+.cans-recent-remove {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-text-muted);
+}
+.cans-recent-remove:hover {
+  color: var(--c-text);
+}
 .cans-tools {
   display: flex;
   align-items: center;
@@ -200,6 +312,7 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   width: 304px;
   flex-shrink: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 0 12px 12px 0;
 }
 .cans-properties > * {

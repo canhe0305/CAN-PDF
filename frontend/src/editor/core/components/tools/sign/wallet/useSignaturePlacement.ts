@@ -17,14 +17,17 @@ function useRetriedActivation(
   const placementModeRef = useRef(isPlacementMode);
   const timers = useRef<number[]>([]);
 
-  useEffect(() => {
-    placementModeRef.current = isPlacementMode;
-  }, [isPlacementMode]);
-
   const cancel = useCallback(() => {
     timers.current.forEach((timer) => window.clearTimeout(timer));
     timers.current = [];
   }, []);
+
+  useEffect(() => {
+    placementModeRef.current = isPlacementMode;
+    if (isPlacementMode) {
+      cancel();
+    }
+  }, [cancel, isPlacementMode]);
 
   const activate = useCallback(() => {
     cancel();
@@ -104,6 +107,15 @@ export function useSignaturePlacement({
   const { isPlacementMode, isApplyingSignatures } = useSignature();
   const [armedKey, setArmedKey] = useState<string | null>(null);
   const activation = useRetriedActivation(onActivate, isPlacementMode);
+  const wasPlacingRef = useRef(false);
+
+  useEffect(() => {
+    if (wasPlacingRef.current && !isPlacementMode) {
+      activation.cancel();
+      setArmedKey(null);
+    }
+    wasPlacingRef.current = isPlacementMode;
+  }, [activation, isPlacementMode]);
 
   const arm = useCallback(
     (entry: WalletEntry) => {

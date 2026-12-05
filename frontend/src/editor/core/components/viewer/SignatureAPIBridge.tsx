@@ -20,6 +20,7 @@ import type {
 import type { SignParameters } from "@editor/hooks/tools/sign/useSignParameters";
 import { useViewer } from "@editor/contexts/ViewerContext";
 import { useDocumentReady } from "@editor/components/viewer/hooks/useDocumentReady";
+import { useActiveDocumentId } from "@editor/components/viewer/useActiveDocumentId";
 import { usePlacedSignatureTracking } from "@editor/components/viewer/hooks/usePlacedSignatureTracking";
 
 // The signature tools stash the source image on stamp annotations via custom fields
@@ -200,6 +201,7 @@ export const SignatureAPIBridge = forwardRef<
     signatureConfig,
     storeImageData,
     isPlacementMode,
+    setPlacementMode,
     placementPreviewSize,
     setSignaturesApplied,
     setSignatureApiReady,
@@ -207,10 +209,13 @@ export const SignatureAPIBridge = forwardRef<
   } = useSignature();
   const { getZoomState, registerImmediateZoomUpdate } = useViewer();
   const documentReady = useDocumentReady();
+  const activeDocumentId = useActiveDocumentId();
   const [currentZoom, setCurrentZoom] = useState(
     () => getZoomState()?.currentZoom ?? 1,
   );
   const lastStampImageRef = useRef<string | null>(null);
+  const isConfiguringStampRef = useRef(false);
+  const wasPlacementToolRef = useRef(false);
 
   useEffect(() => {
     setCurrentZoom(getZoomState()?.currentZoom ?? 1);
@@ -257,10 +262,9 @@ export const SignatureAPIBridge = forwardRef<
     ) => {
       if (!annotationApi) return;
 
-      annotationApi.setActiveTool(null);
-      annotationApi.setActiveTool("stamp");
-      const stampTool = annotationApi.getActiveTool();
-      if (stampTool && stampTool.id === "stamp") {
+      isConfiguringStampRef.current = true;
+      try {
+        annotationApi.setActiveTool(null);
         annotationApi.setToolDefaults("stamp", {
           imageSrc,
           subject,
@@ -268,6 +272,9 @@ export const SignatureAPIBridge = forwardRef<
             ? { imageSize: { width: size.width, height: size.height } }
             : {}),
         });
+        annotationApi.setActiveTool("stamp");
+      } finally {
+        isConfiguringStampRef.current = false;
       }
     },
     [annotationApi],
@@ -603,9 +610,11 @@ export const SignatureAPIBridge = forwardRef<
         return;
       }
 
-      // Mark signatures as not applied when a new signature is placed
+      // Mark signatures as not applied and exit placement mode after a single stamp
       if (event.type === "create") {
         setSignaturesApplied(false);
+        setPlacementMode(false);
+        annotationApi.setActiveTool(null);
       }
 
       const directData =
@@ -627,7 +636,37 @@ export const SignatureAPIBridge = forwardRef<
     return () => {
       unsubscribe?.();
     };
-  }, [annotationApi, storeImageData, setSignaturesApplied, documentReady]);
+  }, [
+    annotationApi,
+    storeImageData,
+    setSignaturesApplied,
+    setPlacementMode,
+    documentReady,
+  ]);
+
+  useEffect(() => {
+    if (!annotationApi || !documentReady || !activeDocumentId) {
+      return;
+    }
+
+    const scope = annotationApi.forDocument(activeDocumentId);
+    const unsubscribe = scope.onActiveToolChange((tool) => {
+      const isPlacementTool =
+        tool?.id === "stamp" || tool?.id === "signatureInk";
+      if (isPlacementTool) {
+        wasPlacementToolRef.current = true;
+        return;
+      }
+      if (!isConfiguringStampRef.current && wasPlacementToolRef.current) {
+        wasPlacementToolRef.current = false;
+        setPlacementMode(false);
+      }
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, [annotationApi, documentReady, activeDocumentId, setPlacementMode]);
 
   usePlacedSignatureTracking();
 

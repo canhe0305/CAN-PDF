@@ -15,6 +15,20 @@ export interface LocalFontFamily {
 
 type QueryLocalFonts = () => Promise<unknown[]>;
 
+type TauriInvoke = (
+  cmd: string,
+  args?: Record<string, unknown>,
+) => Promise<unknown>;
+
+function tauriInvoke(): TauriInvoke | null {
+  if (typeof window === "undefined") return null;
+  const internals = (
+    window as unknown as { __TAURI_INTERNALS__?: { invoke?: TauriInvoke } }
+  ).__TAURI_INTERNALS__;
+  if (!internals || typeof internals.invoke !== "function") return null;
+  return internals.invoke.bind(internals);
+}
+
 function localFontQuery(): QueryLocalFonts | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as { queryLocalFonts?: QueryLocalFonts };
@@ -25,7 +39,7 @@ function localFontQuery(): QueryLocalFonts | null {
 
 /** Feature detection only - never prompts and has no side effects. */
 export function isLocalFontAccessSupported(): boolean {
-  return localFontQuery() !== null;
+  return tauriInvoke() !== null || localFontQuery() !== null;
 }
 
 function readString(value: unknown): string {
@@ -56,7 +70,45 @@ let faceEntries: FaceEntry[] = [];
 let resolved: LocalFont[] | null = null;
 const listeners = new Set<() => void>();
 
+async function queryTauriFonts(): Promise<FaceEntry[] | null> {
+  const invoke = tauriInvoke();
+  if (!invoke) return null;
+  try {
+    const raw = await invoke("list_system_fonts");
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+    const entries: FaceEntry[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const record = item as Record<string, unknown>;
+      const id = readString(record.id);
+      const name = readString(record.name);
+      if (!id || !name) continue;
+      const parsed = splitRequested(name);
+      const styleParts: string[] = [];
+      if (parsed.bold) styleParts.push("Bold");
+      if (parsed.italic) styleParts.push("Italic");
+      const font: LocalFont = {
+        family: parsed.family || name,
+        fullName: name,
+        style: styleParts.join(" ") || "Regular",
+        postscriptName: name,
+      };
+      entries.push({ font, source: { tauriFontId: id } });
+    }
+    return entries.length > 0 ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
 async function queryOnce(): Promise<LocalFont[] | null> {
+  const tauriEntries = await queryTauriFonts();
+  if (tauriEntries) {
+    faceEntries = tauriEntries;
+    resolved = tauriEntries.map((entry) => entry.font);
+    for (const listener of [...listeners]) listener();
+    return resolved;
+  }
   const query = localFontQuery();
   if (!query) return null;
   try {
@@ -251,8 +303,37 @@ interface BlobBytes {
   arrayBuffer?: () => Promise<ArrayBuffer>;
 }
 
+interface TauriFontSource {
+  tauriFontId?: string;
+}
+
 async function readFaceBytes(source: unknown): Promise<Uint8Array | null> {
   if (!source || typeof source !== "object") return null;
+  const tauriFontId = (source as TauriFontSource).tauriFontId;
+  if (typeof tauriFontId === "string" && tauriFontId.length > 0) {
+    const invoke = tauriInvoke();
+    if (!invoke) return null;
+    try {
+      const data = await invoke("read_system_font", { id: tauriFontId });
+      if (data instanceof ArrayBuffer) {
+        return data.byteLength > 0 ? new Uint8Array(data) : null;
+      }
+      if (ArrayBuffer.isView(data)) {
+        const bytes = new Uint8Array(
+          data.buffer,
+          data.byteOffset,
+          data.byteLength,
+        );
+        return bytes.length > 0 ? bytes : null;
+      }
+      if (Array.isArray(data) && data.length > 0) {
+        return new Uint8Array(data as number[]);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
   const read = (source as BlobSource).blob;
   if (typeof read !== "function") return null;
   try {

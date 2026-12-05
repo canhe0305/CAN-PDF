@@ -1,9 +1,15 @@
 import { useRef, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { useNavigationGuard } from "@editor/contexts/NavigationContext";
+import { useTranslation } from "react-i18next";
+import {
+  useNavigationGuard,
+  useNavigationState,
+} from "@editor/contexts/NavigationContext";
 import { UnsavedChangesDialog } from "@editor/components/shared/UnsavedChangesDialog";
 
 const NavigationWarningModal = () => {
+  const { t } = useTranslation();
+  const { selectedTool, workbench } = useNavigationState();
   const {
     showNavigationWarning,
     hasUnsavedChanges,
@@ -85,6 +91,59 @@ const NavigationWarningModal = () => {
     return null;
   }
 
+  let copy: {
+    title?: string;
+    body?: string;
+    saveLabel?: string;
+    keepWorkingLabel?: string;
+    discardLabel?: string;
+  } = {};
+
+  if (selectedTool === "sign") {
+    copy = {
+      title: t("sign.unsavedSwitch.title", "Signatures not applied"),
+      body: t(
+        "sign.unsavedSwitch.body",
+        "Placed signatures have not been applied to this document yet. Applying locks them onto the page; click Save afterwards to write the file to disk.",
+      ),
+      saveLabel: t("sign.unsavedSwitch.applyAndSwitch", "Apply & Switch"),
+      keepWorkingLabel: t("sign.unsavedSwitch.keepEditing", "Keep Adjusting"),
+      discardLabel: t(
+        "sign.unsavedSwitch.discardAndSwitch",
+        "Discard & Switch",
+      ),
+    };
+  } else if (selectedTool === "pdfTextEditor") {
+    copy = {
+      title: t("pdfTextEditor.unsavedSwitch.title", "Text edits not applied"),
+      body: t(
+        "pdfTextEditor.unsavedSwitch.body",
+        "Your edits to text, images, or shapes have not been written to the document yet. Switching now will discard them; return and click Save PDF or Save first to keep them.",
+      ),
+      keepWorkingLabel: t(
+        "pdfTextEditor.unsavedSwitch.keepEditing",
+        "Return to Editing",
+      ),
+      discardLabel: t(
+        "pdfTextEditor.unsavedSwitch.discardAndSwitch",
+        "Discard & Switch",
+      ),
+    };
+  } else if (workbench === "pageEditor") {
+    copy = {
+      title: t("pageTracks.unsavedSwitch.title", "Page edits not applied"),
+      body: t(
+        "pageTracks.unsavedSwitch.body",
+        "Your page reorder, rotation, or deletion edits have not been applied to the document yet. Applying keeps them in the document; click Save afterwards to write the file to disk.",
+      ),
+      saveLabel: t("pageTracks.unsavedSwitch.applyAndSwitch", "Apply & Switch"),
+      discardLabel: t(
+        "pageTracks.unsavedSwitch.discardAndSwitch",
+        "Discard & Switch",
+      ),
+    };
+  }
+
   return (
     <UnsavedChangesDialog
       opened={showNavigationWarning}
@@ -93,6 +152,7 @@ const NavigationWarningModal = () => {
       onDiscard={handleDiscardChanges}
       onSave={hasApply ? handleApplyAndContinue : undefined}
       onExport={hasExport ? handleExportAndContinue : undefined}
+      {...copy}
     />
   );
 };

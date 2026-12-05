@@ -155,6 +155,7 @@ export const PageView = memo(function PageView({
   // Per document: a newly opened file reuses this view for its page of the same index.
   const visibleDocRef = useRef<typeof document | null>(null);
   const firstRenderedDocRef = useRef<typeof document | null>(null);
+  const paintedDocRef = useRef<typeof document | null>(null);
   const [rendering, setRendering] = useState(false);
   const [paintedRevision, setPaintedRevision] = useState(-1);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -212,42 +213,59 @@ export const PageView = memo(function PageView({
     }
     let cancelled = false;
     if (!canvas) return;
-    setRendering(true);
-    setRenderError(null);
-    PdfiumPageRenderer.render(
-      document,
-      document.page(page.pageIndex),
-      deviceScale,
-    )
-      .then((image) => {
-        if (cancelled || !canvasRef.current) return;
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext("2d");
-        if (ctx) ctx.putImageData(image, 0, 0);
-        setRendering(false);
-        setPaintedRevision(page.revision);
-        if (firstRenderedDocRef.current !== document) {
-          firstRenderedDocRef.current = document;
-          onFirstRendered?.(page.pageIndex);
-        }
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const msg =
-          err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-        console.warn(`[pdf-editor] page ${page.pageIndex} render failed`, err);
-        setRendering(false);
-        setRenderError(msg);
-        // Flip the first-rendered flag on error too, so the loading
-        // overlay dismisses instead of leaving the user on a spinner.
-        if (firstRenderedDocRef.current !== document) {
-          firstRenderedDocRef.current = document;
-          onFirstRendered?.(page.pageIndex);
-        }
-      });
+    const isRevisionUpdate =
+      paintedDocRef.current === document &&
+      paintedRevision >= 0 &&
+      paintedRevision !== page.revision;
+    const runRender = () => {
+      if (cancelled || !canvasRef.current) return;
+      setRendering(true);
+      setRenderError(null);
+      PdfiumPageRenderer.render(
+        document,
+        document.page(page.pageIndex),
+        deviceScale,
+      )
+        .then((image) => {
+          if (cancelled || !canvasRef.current) return;
+          canvas.width = image.width;
+          canvas.height = image.height;
+          let ctx: CanvasRenderingContext2D | null = null;
+          try {
+            ctx = canvas.getContext("2d", { colorSpace: "display-p3" });
+          } catch {
+            ctx = null;
+          }
+          if (!ctx) ctx = canvas.getContext("2d");
+          if (ctx) ctx.putImageData(image, 0, 0);
+          setRendering(false);
+          paintedDocRef.current = document;
+          setPaintedRevision(page.revision);
+          if (firstRenderedDocRef.current !== document) {
+            firstRenderedDocRef.current = document;
+            onFirstRendered?.(page.pageIndex);
+          }
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          const msg =
+            err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+          console.warn(`[pdf-editor] page ${page.pageIndex} render failed`, err);
+          setRendering(false);
+          setRenderError(msg);
+          // Flip the first-rendered flag on error too, so the loading
+          // overlay dismisses instead of leaving the user on a spinner.
+          if (firstRenderedDocRef.current !== document) {
+            firstRenderedDocRef.current = document;
+            onFirstRendered?.(page.pageIndex);
+          }
+        });
+    };
+    const timer = isRevisionUpdate ? window.setTimeout(runRender, 60) : 0;
+    if (!isRevisionUpdate) runRender();
     return () => {
       cancelled = true;
+      if (timer) window.clearTimeout(timer);
     };
   }, [
     nearViewport,
@@ -400,6 +418,7 @@ export const PageView = memo(function PageView({
           <ImageHandle
             key={image.id}
             image={image}
+            pageWidth={page.width}
             pageHeight={page.height}
             transform={transform}
             scale={cssScale}

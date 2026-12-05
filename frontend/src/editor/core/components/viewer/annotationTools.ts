@@ -421,6 +421,19 @@ export function registerAnnotationTools(
     },
   });
 
+  // Built-in stamp keeps deactivateToolAfterCreate: false; override it so one click places and selects the stamp.
+  const stampTool = annotationApi.getTool?.("stamp");
+  if (stampTool) {
+    annotationApi.addTool({
+      ...stampTool,
+      behavior: {
+        ...stampTool.behavior,
+        deactivateToolAfterCreate: true,
+        selectAfterCreate: true,
+      },
+    });
+  }
+
   // Line and arrow draw click-then-click as well as by dragging.
   for (const id of ["line", "lineArrow"]) {
     const tool = annotationApi.getTool?.(id);

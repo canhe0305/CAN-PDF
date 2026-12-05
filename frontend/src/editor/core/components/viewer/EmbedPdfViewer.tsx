@@ -568,10 +568,11 @@ const EmbedPdfViewerContent = ({
   // FormFill tool mode — uses PDFBox backend for full-fidelity form handling
   const isFormFillToolActive = (selectedTool as string) === "formFill";
 
-  // Form overlays are shown in BOTH modes:
-  // - Normal viewer: form overlays visible (PDFium WASM, frontend-only)
-  // - formFill tool: form overlays visible (PDFBox, backend)
-  const shouldEnableFormFill = true;
+  // Form overlays are shown only when formFill tool is active in CANS mode,
+  // or when not in CANS mode (upstream default).
+  const isCansMode =
+    typeof document !== "undefined" && Boolean(document.documentElement.dataset.cans);
+  const shouldEnableFormFill = !isCansMode || isFormFillToolActive;
 
   // Switch the provider when the tool mode changes
   useEffect(() => {

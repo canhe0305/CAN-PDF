@@ -13,6 +13,7 @@ import type { DisplayTransform } from "@editor/tools/pdfTextEditor/model/Display
 
 interface ImageHandleProps {
   image: ImageObjectSnapshot;
+  pageWidth?: number;
   pageHeight: number;
   /** Raw-PDF -> display (CropBox/rotation) transform. */
   transform: DisplayTransform;
@@ -27,6 +28,7 @@ interface ImageHandleProps {
 /** Draggable + resizable affordance for an image object. */
 export function ImageHandle({
   image,
+  pageWidth,
   pageHeight,
   transform,
   scale,
@@ -38,6 +40,7 @@ export function ImageHandle({
   const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [unlockedBg, setUnlockedBg] = useState(false);
   // Shift during a corner drag keeps the proportions, as in Acrobat. Read
   // from every resize event, so pressing or releasing it mid-drag applies.
   const [keepRatio, setKeepRatio] = useState(false);
@@ -89,8 +92,12 @@ export function ImageHandle({
     return { x: maxX - w, y: maxY - h, width: w, height: h };
   }
 
-  // Locked images are inert: no select, drag, or resize.
-  const locked = image.locked === true;
+  const pageArea = pageWidth && pageHeight ? pageWidth * pageHeight : 0;
+  const imgArea = image.bounds.width * image.bounds.height;
+  const isBackgroundImage = pageArea > 0 && imgArea / pageArea >= 0.7;
+  // Locked or full-page background images stay inert until explicitly unlocked.
+  const locked = image.locked === true || (isBackgroundImage && !unlockedBg);
+  const passThroughBg = isBackgroundImage && !unlockedBg;
 
   return (
     <Rnd
@@ -145,16 +152,23 @@ export function ImageHandle({
         onTransformCommit(next);
       }}
       style={{
-        outline: selected
-          ? "1px solid #2c7be5"
-          : hovered || dragging
-            ? "1px dashed rgba(0,0,0,0.45)"
-            : "none",
-        background:
-          selected || dragging ? "rgba(44,123,229,0.08)" : "transparent",
+        outline: passThroughBg
+          ? "none"
+          : selected
+            ? "1px solid #2c7be5"
+            : hovered || dragging
+              ? "1px dashed rgba(0,0,0,0.45)"
+              : "none",
+        background: passThroughBg
+          ? "transparent"
+          : dragging
+            ? "rgba(44,123,229,0.14)"
+            : selected
+              ? "rgba(44,123,229,0.06)"
+              : "transparent",
         cursor: locked ? "default" : "move",
         // No explicit zIndex - text overlays paint on top via DOM order.
-        pointerEvents: "auto",
+        pointerEvents: passThroughBg ? "none" : "auto",
       }}
       onPointerDown={(e: React.PointerEvent) => {
         // Locked images are inert - the press belongs to the stage.
@@ -177,6 +191,57 @@ export function ImageHandle({
       data-testid={`pdf-editor-image-${image.id}`}
       data-locked={locked ? "true" : undefined}
     >
+      {isBackgroundImage && image.locked !== true && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            const next = !unlockedBg;
+            setUnlockedBg(next);
+            if (next) onSelect();
+          }}
+          style={{
+            position: "absolute",
+            top: 6,
+            left: 6,
+            pointerEvents: "auto",
+            border: "1px solid rgba(0,0,0,0.14)",
+            borderRadius: 6,
+            padding: "2px 8px",
+            fontSize: 11,
+            lineHeight: "16px",
+            background: unlockedBg ? "#2c7be5" : "rgba(255,255,255,0.88)",
+            color: unlockedBg ? "#fff" : "#3f4843",
+            cursor: "pointer",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
+          }}
+        >
+          {unlockedBg
+            ? t("cans.imageLockBg", "锁定背景图")
+            : t("cans.imageUnlockBg", "背景图 · 解锁移动")}
+        </button>
+      )}
+      {!passThroughBg && selected && !isBackgroundImage && (
+        <span
+          style={{
+            position: "absolute",
+            top: -22,
+            left: 0,
+            pointerEvents: "none",
+            borderRadius: 5,
+            padding: "1px 7px",
+            fontSize: 11,
+            lineHeight: "16px",
+            whiteSpace: "nowrap",
+            background: "#2c7be5",
+            color: "#fff",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
+          }}
+        >
+          {t("cans.imageHint", "拖动调整位置 · 四角缩放")}
+        </span>
+      )}
       {attention && (
         <Tooltip
           label={

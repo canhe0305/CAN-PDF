@@ -17,6 +17,11 @@ export interface UnsavedChangesDialogProps {
   /** Omit to hide the button, as when there is nothing this caller can save. */
   onSave?: () => void;
   onExport?: () => void;
+  title?: string;
+  body?: string;
+  saveLabel?: string;
+  keepWorkingLabel?: string;
+  discardLabel?: string;
 }
 
 export function UnsavedChangesDialog({
@@ -26,9 +31,14 @@ export function UnsavedChangesDialog({
   onDiscard,
   onSave,
   onExport,
+  title,
+  body,
+  saveLabel,
+  keepWorkingLabel,
+  discardLabel,
 }: UnsavedChangesDialogProps) {
   const { t } = useTranslation();
-  const heading = t("unsavedChangesTitle", "Unsaved changes");
+  const heading = title ?? t("unsavedChangesTitle", "Changes not applied");
 
   return (
     <Modal
@@ -58,10 +68,11 @@ export function UnsavedChangesDialog({
             {heading}
           </Text>
           <Text size="sm" c="var(--c-text-muted)" lh={1.5}>
-            {t(
-              "unsavedChangesBody",
-              "You have unsaved changes to your PDF. Are you sure you want to leave?",
-            )}
+            {body ??
+              t(
+                "unsavedChangesBody",
+                "Your edits in this view have not been applied to the document yet. Applying keeps them in the document; click Save afterwards to write the file to disk.",
+              )}
           </Text>
         </Stack>
 
@@ -74,7 +85,7 @@ export function UnsavedChangesDialog({
               data-testid="unsaved-save"
               onClick={onSave}
             >
-              {t("applyAndContinue", "Save & Leave")}
+              {saveLabel ?? t("applyAndContinue", "Apply & Switch")}
             </Button>
           )}
           {onExport && (
@@ -84,7 +95,7 @@ export function UnsavedChangesDialog({
               disabled={saving}
               onClick={onExport}
             >
-              {t("exportAndContinue", "Export & Leave")}
+              {t("exportAndContinue", "Export & Continue")}
             </Button>
           )}
           <Group grow gap="sm" wrap="nowrap">
@@ -95,7 +106,7 @@ export function UnsavedChangesDialog({
               data-autofocus
               onClick={onKeepWorking}
             >
-              {t("keepWorking", "Keep Working")}
+              {keepWorkingLabel ?? t("keepWorking", "Keep Editing")}
             </Button>
             <Button
               variant="secondary"
@@ -104,7 +115,7 @@ export function UnsavedChangesDialog({
               data-testid="unsaved-discard"
               onClick={onDiscard}
             >
-              {t("discardChanges", "Discard & Leave")}
+              {discardLabel ?? t("discardChanges", "Discard & Switch")}
             </Button>
           </Group>
         </Stack>

@@ -1,6 +1,6 @@
 alphabet = "Alphabet"
 apply = "Apply"
-applyAndContinue = "Save & Leave"
+applyAndContinue = "Apply & Switch"
 back = "Back"
 black = "Black"
 blue = "Blue"
@@ -27,7 +27,7 @@ customPosition = "Custom Position"
 customTextTooltip = "Optional custom format for page numbers. Use {n} as placeholder for the number. Example: \"Page {n}\" will show \"Page 1\", \"Page 2\", etc."
 delete = "Delete"
 details = "Details"
-discardChanges = "Discard & Leave"
+discardChanges = "Discard & Switch"
 download = "Download"
 downloadPdf = "Download PDF"
 downloadUnavailable = "Download unavailable for this item"
@@ -51,7 +51,7 @@ help = "Help"
 incorrectPasswordMessage = "Current password is incorrect."
 info = "Info"
 invalidUndoData = "Cannot undo: invalid operation data"
-keepWorking = "Keep Working"
+keepWorking = "Keep Editing"
 loading = "Loading..."
 loginAgreementAccept = "Accept"
 loginAgreementDecline = "Decline"
@@ -108,8 +108,8 @@ undoSuccess = "Operation undone successfully"
 unknown = "Unknown"
 unpin = "Unpin File (replace after tool run)"
 unsavedChanges = "You have unsaved changes to your PDF."
-unsavedChangesBody = "You have unsaved changes to your PDF. Are you sure you want to leave?"
-unsavedChangesTitle = "Unsaved Changes"
+unsavedChangesBody = "Your edits in this view have not been applied to the document yet. Applying keeps them in the document; click Save afterwards to write the file to disk."
+unsavedChangesTitle = "Changes not applied"
 unsupported = "Unsupported"
 username = "Username"
 welcome = "Welcome"
@@ -6876,6 +6876,12 @@ unsaved = "These files have unsaved changes."
 [pageTracks.delete]
 page = "Delete page"
 
+[pageTracks.unsavedSwitch]
+applyAndSwitch = "Apply & Switch"
+body = "Your page reorder, rotation, or deletion edits have not been applied to the document yet. Applying keeps them in the document; click Save afterwards to write the file to disk."
+discardAndSwitch = "Discard & Switch"
+title = "Page edits not applied"
+
 [pageTracks.duplicate]
 page = "Duplicate page"
 
@@ -7304,6 +7310,12 @@ cancel = "Cancel"
 confirm = "Discard and open"
 hint = "Cancel, then Save PDF to keep them in your workspace first."
 title = "Discard unsaved changes?"
+
+[pdfTextEditor.unsavedSwitch]
+body = "Your edits to text, images, or shapes have not been written to the document yet. Switching now will discard them; return and click Save PDF or Save first to keep them."
+discardAndSwitch = "Discard & Switch"
+keepEditing = "Return to Editing"
+title = "Text edits not applied"
 
 [pdfTextEditor.drop]
 hint = "Releases on the editor stage replace any open document."
@@ -12746,6 +12758,13 @@ image = "Image"
 saved = "Saved"
 text = "Text"
 title = "Signature Type"
+
+[sign.unsavedSwitch]
+applyAndSwitch = "Apply & Switch"
+body = "Placed signatures have not been applied to this document yet. Applying locks them onto the page; click Save afterwards to write the file to disk."
+discardAndSwitch = "Discard & Switch"
+keepEditing = "Keep Adjusting"
+title = "Signatures not applied"
 
 [sign.wallet]
 apply_one = "Apply {{count}} signature"

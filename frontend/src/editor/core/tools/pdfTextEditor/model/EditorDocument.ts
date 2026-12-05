@@ -36,6 +36,7 @@ import {
 import { DisplayTransform } from "@editor/tools/pdfTextEditor/model/DisplayTransform";
 import { FontRef } from "@editor/tools/pdfTextEditor/model/FontRef";
 import { prepareForEditing } from "@editor/tools/pdfTextEditor/pdfdoc/prepareForEditing";
+import { PdfiumPageRenderer } from "@editor/tools/pdfTextEditor/pdfium/PdfiumPageRenderer";
 import { releaseScratch } from "@editor/tools/pdfTextEditor/util/wasmScratch";
 
 // Lifetime-managed PDFium document wrapper for the PDF text editor. - Opens a
@@ -618,6 +619,7 @@ export class EditorDocument {
   dispose(): void {
     if (this._disposed) return;
     this._disposed = true;
+    PdfiumPageRenderer.evictDocument(this.docPtr);
     if (this.formEnvPtr) {
       const m = this.module as unknown as {
         FORM_OnBeforeClosePage?: (pagePtr: number, env: number) => void;

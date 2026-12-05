@@ -44,7 +44,9 @@ export function useDocumentLoader(store: EditorStore) {
           store.setGroupingMode("line");
         }
         await yieldToBrowser();
-        await preloadFallbackFontBytes();
+        // Preload the 12.9 MB Unicode fallback font in the background so
+        // opening any document is not blocked while it fetches.
+        void preloadFallbackFontBytes();
         if (!store.isCurrentLoad(token)) return;
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (!store.isCurrentLoad(token)) return;
@@ -111,6 +113,10 @@ export function useDocumentLoader(store: EditorStore) {
           });
         }
         for (let i = eager; i < total; i++) {
+          if (i > eager && (i - eager) % 50 === 0) {
+            await yieldToBrowser();
+            if (!store.isCurrentLoad(token)) return;
+          }
           const page = doc.page(i);
           snapshots.push({
             pageIndex: i,

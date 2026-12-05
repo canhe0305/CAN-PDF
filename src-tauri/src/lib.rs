@@ -1,5 +1,10 @@
+use tauri::Manager;
+
 mod binary;
+mod files;
+mod font_subset;
 mod fonts;
+mod pdf_engine;
 mod system_ocr;
 
 #[tauri::command]
@@ -25,11 +30,28 @@ fn app_close(window: tauri::Window) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(system_ocr::Jobs::default())
+        .manage(pdf_engine::PdfStore::default())
+        .register_uri_scheme_protocol("canpdf", |ctx, request| {
+            let store = ctx.app_handle().state::<pdf_engine::PdfStore>();
+            let range = request
+                .headers()
+                .get("range")
+                .and_then(|value| value.to_str().ok());
+            pdf_engine::handle_protocol_request(&store, request.uri().path(), range)
+        })
         .invoke_handler(tauri::generate_handler![
             system_ocr::system_ocr_status,
             system_ocr::system_ocr_recognize,
             fonts::list_system_fonts,
             fonts::read_system_font,
+            font_subset::subset_font,
+            font_subset::subset_system_font,
+            files::read_local_pdf,
+            files::write_local_pdf,
+            files::get_launch_file,
+            pdf_engine::open_mmap_pdf,
+            pdf_engine::close_mmap_pdf,
+            pdf_engine::read_mmap_range,
             app_minimize,
             app_toggle_maximize,
             app_close,

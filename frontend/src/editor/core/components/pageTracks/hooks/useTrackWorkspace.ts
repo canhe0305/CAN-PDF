@@ -116,7 +116,10 @@ export function useTrackWorkspace(): TrackWorkspaceHook {
     dispatch({ type: "sync", sources });
   }, [sources]);
 
-  const changedFileIds = useMemo(() => changedTrackIds(state), [state]);
+  const changedFileIds = useMemo(
+    () => (state.past.length > 0 ? changedTrackIds(state) : []),
+    [state],
+  );
 
   const stableDispatch = useCallback(
     (action: TrackEditorAction) => dispatch(action),
@@ -130,7 +133,7 @@ export function useTrackWorkspace(): TrackWorkspaceHook {
     unsupportedFileIds,
     hasEditableFiles,
     changedFileIds,
-    isDirty: changedFileIds.length > 0,
+    isDirty: state.past.length > 0 && changedFileIds.length > 0,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
   };

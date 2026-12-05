@@ -5,6 +5,7 @@ import { FontRef } from "@editor/tools/pdfTextEditor/model/FontRef";
 import { parseTrueTypeCmap } from "@editor/tools/pdfTextEditor/charcode/CmapResolver";
 import { writeUtf16 } from "@editor/services/pdfiumService";
 import { BASE_PATH } from "@editor/constants/app";
+import { subsetFontInRust } from "@editor/components/cans/nativeFiles";
 import {
   SCRATCH,
   scratchPtr,
@@ -76,6 +77,19 @@ export function preloadFallbackFontBytes(): Promise<Uint8Array | null> {
 /** Test/debug hook: bytes are loaded and a fallback emit is possible. */
 export function isFallbackFontReady(): boolean {
   return !!cachedBytes && cachedBytes.length > 0;
+}
+
+/**
+ * Subset the bundled Unicode fallback font in Rust on desktop builds to shrink
+ * saved PDFs from ~13 MB to a few dozen KB; falls back to full bytes on web.
+ */
+export async function subsetFallbackFontForText(
+  text: string,
+): Promise<Uint8Array | null> {
+  const bytes = cachedBytes ?? (await preloadFallbackFontBytes());
+  if (!bytes || bytes.length === 0) return null;
+  const subset = await subsetFontInRust(bytes, text);
+  return subset && subset.length > 0 ? subset : bytes;
 }
 
 // Embed the Unicode fallback font into `doc` (once) and return its FPDF font
