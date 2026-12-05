@@ -71,12 +71,27 @@ canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json
 {
   "mcpServers": {
     "canpdf": {
-      "command": "E:\\AI CODING\\CAN PDF\\canpdf.exe",
+      "command": "<path-to-canpdf>/canpdf.exe",
       "args": ["mcp"]
     }
   }
 }
 ```
+
+---
+
+## 📋 最近更新 (Changelog)
+
+* **AI 与命令行原生接管 (`canpdf` CLI & MCP)**
+  * 新增单文件原生命令行工具 `canpdf.exe`（支持 `info`、`text`、`ocr`、`merge`、`split`、`rotate`、`delete-pages` 及 `--json` 结构化输出，默认禁止覆盖已有文件）。
+  * 内置标准 **MCP (`stdio`)** 服务端（`canpdf mcp`），暴露 7 个 PDF 与 Windows 原生离线 OCR 工具，可由 Codex / Claude / Cursor 等 AI Agent 直接接管执行。
+* **全新透明底应用图标**
+  * 更新为透明背景的翻页纸张 + 荧光绿主题图标，并完善 Windows `.ico` 构建缓存依赖与图标资源重嵌入。
+* **「编辑原文 → 阅读」切换性能优化**
+  * 通过后台常驻预热阅读器、复用已有页面缩略图，并在无 `/Shading` / `/StructTreeRoot` 时跳过冗余全文解析，显著缩短模式切换等待时间。
+* **四合一工作流与交互细节修复**
+  * 四大模式（阅读 / 编辑原文 / 页面 / 电子签名）切换时自动收敛内存修改、零弹窗打断，并统一右上角保存入口，仅在关闭前存在未导出修改时弹窗提示。
+  * 修复图片签名首次点击即盖章后自动退出连续放置并选中，以及窄窗口下「页面」视图悬浮操作条互相重叠的问题。
 
 ---
 
@@ -96,7 +111,7 @@ canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json
 
 ### 1. 环境准备
 * **Node.js** >= 20
-* **Rust** >= 1.80 (包含 `cargo`)
+* **Rust** >= 1.88 (包含 `cargo`)
 
 ### 2. 构建命令
 ```bash
@@ -112,6 +127,10 @@ npm run tauri -- dev
 
 # 打包生产桌面可执行文件
 npm run tauri -- build
+
+# 单独编译无 GUI 的命令行与 MCP 工具 (canpdf / canpdf.exe)
+cd ../src-tauri
+cargo build --release --bin canpdf
 ```
 
 ---
