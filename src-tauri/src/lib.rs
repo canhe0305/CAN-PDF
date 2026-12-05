@@ -7,6 +7,7 @@ mod fonts;
 pub mod mcp;
 mod pdf_engine;
 pub mod pdf_ops;
+mod plugins;
 pub mod system_ocr;
 
 #[tauri::command]
@@ -54,6 +55,8 @@ pub fn run() {
             pdf_engine::open_mmap_pdf,
             pdf_engine::close_mmap_pdf,
             pdf_engine::read_mmap_range,
+            plugins::list_plugins,
+            plugins::invoke_cli_plugin,
             app_minimize,
             app_toggle_maximize,
             app_close,

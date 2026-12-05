@@ -11,7 +11,8 @@
   - `src/system_ocr/` — Native offline OCR (`windows.rs` WinRT, `macos.rs` Vision; non-Win/Mac returns unavailable).
   - `src/files.rs` — Atomic local PDF read/write and launch-file handling.
   - `src/mcp.rs` — MCP `stdio` server exposing `pdf_*` tools.
-  - `tauri.conf.json` — Base window config (`decorations: false`, `frontendDist: "../frontend/dist-cans"`).
+  - `src/plugins.rs` — Generic companion plugin registry (`list_plugins`, `invoke_cli_plugin`) scanning `~/.can-pdf/plugins/*.json`.
+  - `tauri.conf.json` — Base window config (`decorations: false`, `frontendDist: "../frontend/dist-cans"`, `connect-src` allows `http://127.0.0.1:*` / `http://localhost:*` for local plugins).
   - `tauri.macos.conf.json` — macOS override (`decorations: true`, `titleBarStyle: "Overlay"`, `hiddenTitle: true`).
 - `frontend/` — React 19 + TypeScript + Mantine + Tailwind + PDF.js / EmbedPDF / pdf-lib:
   - `vite.cans.config.ts` — Builds slim desktop bundle into `frontend/dist-cans`.
@@ -33,6 +34,8 @@
    - **Windows**: Uses `decorations: false` from `tauri.conf.json` and renders custom `.cans-window-controls`.
 4. **Supported Platforms**:
    - Windows & macOS are supported and built in `.github/workflows/release.yml`. Linux is intentionally not targeted right now (`fonts.rs` and `system_ocr/mod.rs` do not implement Linux backends).
+5. **Companion Plugin Slot (e.g., future `CAN Translate`)**:
+   - Standalone companion apps register themselves by dropping a JSON manifest into `~/.can-pdf/plugins/<id>.json` (`transport.type`: `"http"` for local services shared with web pages, or `"cli"` for `stdin`/`stdout` JSON). CAN PDF discovers them via `list_plugins` without bundling plugin code into the core binary.
 
 ## 3. Common Commands
 
