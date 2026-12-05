@@ -101,6 +101,14 @@ export function CansWorkspace() {
   useEffect(() => {
     document.title = currentName ? `${currentName} — CAN PDF` : "CAN PDF";
   }, [currentName]);
+  useEffect(() => {
+    if (!isDesktop) return;
+    void invokeTauri<CansPluginEntry[]>("list_plugins")
+      .then((list) => {
+        if (Array.isArray(list)) setPlugins(list);
+      })
+      .catch(() => {});
+  }, [isDesktop]);
   const openFiles = useCallback(
     async (files: File[], diskPath: string | null = null) => {
       if (!files.length || opening) return;
