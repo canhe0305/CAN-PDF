@@ -4,7 +4,7 @@
   <p><strong>A ~13 MB local-first desktop PDF workspace — Read, Edit in Place, Organize, Sign, and Automate via CLI & MCP</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/index.html">Product Page</a>
   </p>
 
   <p>

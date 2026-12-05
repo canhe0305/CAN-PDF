@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAN PDF — 13 MB 原生离线 PDF 编辑器（macOS / Windows）</title>
+  <meta name="description" content="13 MB 安装包的纯本地桌面 PDF 工具箱：阅读、行级原位编辑、页面拼装、电子签名、系统原生离线 OCR 与 AI/MCP 接管。" />
+  <style>
+    :root {
+      --canvas: #ededeb;
+      --paper: #fdfdfc;
+      --ink: #252724;
+      --muted: #6c706b;
+      --accent: #3f4843;
+      --accent-hover: #2f3733;
+      --selection: #e5e8e4;
+      --line: rgba(37, 39, 36, 0.1);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(237, 237, 235, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: var(--paper);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--paper);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .btn-secondary:hover {
+      background: var(--selection);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--selection);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(34px, 5vw, 54px);
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      max-width: 780px;
+      margin: 0 auto 20px;
+    }
+
+    .hero p.lead {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 620px;
+      margin: 0 auto 32px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .trust-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px 28px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 48px;
+    }
+
+    .trust-strip span strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Workspace Mockup */
+    .mockup {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(37, 39, 36, 0.08);
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .mockup-bar {
+      height: 46px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      background: #f8f8f6;
+      font-size: 13px;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #d5d7d2;
+    }
+
+    .mockup-modes {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mode-pill {
+      padding: 4px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mode-pill.active {
+      background: var(--selection);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .mockup-body {
+      display: grid;
+      grid-template-columns: 180px 1fr 220px;
+      min-height: 290px;
+    }
+
+    .mockup-side {
+      padding: 16px;
+      border-right: 1px solid var(--line);
+      background: #fafaf8;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .thumb {
+      height: 64px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      padding: 8px;
+    }
+
+    .thumb.active {
+      border-color: var(--accent);
+      background: var(--selection);
+    }
+
+    .thumb-line {
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(37, 39, 36, 0.14);
+      margin-bottom: 5px;
+    }
+
+    .mockup-page {
+      padding: 28px 36px;
+      background: var(--canvas);
+      display: flex;
+      justify-content: center;
+    }
+
+    .paper-sheet {
+      width: 100%;
+      max-width: 420px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    .paper-sheet h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .paper-sheet p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .edit-highlight {
+      background: var(--selection);
+      border: 1px dashed var(--accent);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--ink);
+      display: inline-block;
+    }
+
+    .mockup-props {
+      padding: 16px;
+      border-left: 1px solid var(--line);
+      background: #fafaf8;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .prop-box {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .prop-box strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    /* Sections */
+    section {
+      padding: 72px 0;
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin-bottom: 40px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(26px, 3.2vw, 36px);
+      letter-spacing: -0.02em;
+      line-height: 1.22;
+      margin-bottom: 12px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .card-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .card h3 {
+      font-size: 18px;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .metric {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    /* Comparison */
+    .compare-box {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      padding: 15px 20px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      background: #f8f8f6;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    td.good {
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* Code snippet */
+    .cli-card {
+      background: #252724;
+      color: #ededeb;
+      border-radius: var(--radius);
+      padding: 24px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      overflow-x: auto;
+    }
+
+    .cli-card .comment {
+      color: #9ba099;
+    }
+
+    /* FAQ */
+    .faq-item {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 12px;
+    }
+
+    .faq-item h3 {
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .faq-item p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .faq-item code {
+      background: var(--selection);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    /* Footer CTA */
+    .cta-banner {
+      background: var(--accent);
+      color: var(--paper);
+      border-radius: 20px;
+      padding: 48px 32px;
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .cta-banner h2 {
+      font-size: clamp(24px, 3.5vw, 34px);
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+
+    .cta-banner p {
+      color: rgba(253, 253, 252, 0.8);
+      max-width: 520px;
+      margin: 0 auto 28px;
+      font-size: 15px;
+    }
+
+    .cta-banner .btn-light {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .cta-banner .btn-light:hover {
+      background: var(--selection);
+    }
+
+    footer {
+      padding: 24px 0 48px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-4, .grid-3, .grid-2, .mockup-body {
+        grid-template-columns: 1fr;
+      }
+      .mockup-side, .mockup-props {
+        display: none;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-mark">C</span>
+        <span>CAN PDF</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">核心功能</a>
+        <a href="#privacy">性能与隐私</a>
+        <a href="#ai">AI 与命令行</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <a class="btn btn-primary" href="https://github.com/canhe0305/CAN-PDF/releases">免费下载</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <span class="eyebrow">macOS &amp; Windows 原生桌面端 · MIT 开源免费</span>
+      <h1>轻到只有 13 MB，<br />快到不像 PDF 软件。</h1>
+      <p class="lead">
+        把阅读、原位改字、页面拼装、电子签名和离线 OCR 收进一个极简窗口。不占内存，不传云端，打开文件就能直接干活。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/canhe0305/CAN-PDF/releases">下载 macOS 版 (.dmg)</a>
+        <a class="btn btn-secondary" href="https://github.com/canhe0305/CAN-PDF/releases">下载 Windows 版 (.msi / .exe)</a>
+        <a class="btn btn-secondary" href="https://github.com/canhe0305/CAN-PDF">GitHub 源码</a>
+      </div>
+      <div class="trust-strip">
+        <span><strong>13 MB</strong> 安装包</span>
+        <span><strong>0 云端上传</strong> 文档留在本地</span>
+        <span><strong>0 强制账号</strong> 打开即用</span>
+        <span><strong>系统级 OCR &amp; 字体</strong></span>
+      </div>
+
+      <div class="mockup" aria-label="CAN PDF 工作区示意">
+        <div class="mockup-bar">
+          <div class="traffic-lights">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span style="margin-left: 10px; font-weight: 600;">CAN PDF</span>
+          </div>
+          <div class="mockup-modes">
+            <span class="mode-pill">阅读</span>
+            <span class="mode-pill active">编辑原文</span>
+            <span class="mode-pill">页面</span>
+            <span class="mode-pill">电子签名</span>
+          </div>
+          <span style="color: var(--accent); font-weight: 600;">保存</span>
+        </div>
+        <div class="mockup-body">
+          <div class="mockup-side">
+            <div class="thumb active">
+              <div class="thumb-line" style="width: 70%;"></div>
+              <div class="thumb-line" style="width: 90%;"></div>
+              <div class="thumb-line" style="width: 55%;"></div>
+            </div>
+            <div class="thumb">
+              <div class="thumb-line" style="width: 85%;"></div>
+              <div class="thumb-line" style="width: 60%;"></div>
+            </div>
+            <div class="thumb">
+              <div class="thumb-line" style="width: 75%;"></div>
+              <div class="thumb-line" style="width: 80%;"></div>
+            </div>
+          </div>
+          <div class="mockup-page">
+            <div class="paper-sheet">
+              <h3>2026 年度合作协议（修订稿）</h3>
+              <p>甲方同意于本协议签署之日起五个工作日内完成本地系统部署与验收交付。</p>
+              <p>结算金额：<span class="edit-highlight">人民币 128,000 元整</span></p>
+              <p>所有文档均在本地完成解析、字体子集嵌入与原子落盘保存，不经过任何外部服务器。</p>
+            </div>
+          </div>
+          <div class="mockup-props">
+            <div class="prop-box">
+              <strong>本机字体直读</strong>
+              PingFang SC · 11 pt
+            </div>
+            <div class="prop-box">
+              <strong>排版保护</strong>
+              行级原位微调 · 底图已锁定
+            </div>
+            <div class="prop-box">
+              <strong>文件主权</strong>
+              100% 离线 · 无联网请求
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pain points -->
+    <section id="privacy">
+      <div class="section-head">
+        <h2>告别 1 GB 的臃肿安装包和云端焦虑</h2>
+        <p>我们去掉了内嵌浏览器内核、Java 虚拟机和后台常驻服务，只留下处理 PDF 真正需要的原生能力。</p>
+      </div>
+      <div class="grid-4">
+        <div class="card">
+          <div class="metric">13 MB</div>
+          <h3>随下随用，不占硬盘</h3>
+          <p>macOS 安装包仅约 13 MB，安装后约 16 MB，不到同类软件的十分之一。</p>
+        </div>
+        <div class="card">
+          <div class="metric">0 上传</div>
+          <h3>敏感合同不出电脑</h3>
+          <p>无账号系统、无遥测统计、无云端转换，断网环境下全部功能照常运行。</p>
+        </div>
+        <div class="card">
+          <div class="metric">本机字体</div>
+          <h3>电脑里有什么就用什么</h3>
+          <p>直接读取系统已安装字体并按实际使用字符子集嵌入，导出的文件小且不缺字。</p>
+        </div>
+        <div class="card">
+          <div class="metric">原生 OCR</div>
+          <h3>扫描件直接可检索</h3>
+          <p>直接调用 macOS Vision 与 Windows WinRT 离线识别引擎，无需下载数百兆模型包。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core features -->
+    <section id="features">
+      <div class="section-head">
+        <h2>围绕一份文档的完整工作流</h2>
+        <p>四个高频模式统一在同一个窗口里完成，切换不弹窗、不打断。</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <span class="card-tag">原位编辑</span>
+          <h3>像改文档一样改 PDF，但不把版面弄乱</h3>
+          <p>针对论文、合同、公文等高密度排版设计。支持行级绝对坐标微调与背景底图锁定，改一个数字或一句话，不会把整页段落顶飞。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">极速阅读</span>
+          <h3>大文件秒开，多标签来回切换不卡顿</h3>
+          <p>基于内存映射读取大体积 PDF，后台预热阅读视口，从编辑模式切回阅读模式即刻响应，支持目录跳转、缩放与批注。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">页面与签名</span>
+          <h3>合并、拆分、旋转、盖章一次搞定</h3>
+          <p>管理常用手写、文字与图片签名；单次盖章后自动退出连续放置并选中印章，直接拖拽调整位置或四角缩放。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">原子保存</span>
+          <h3>先在内存里改顺，最后稳妥落盘</h3>
+          <p>四大模式之间的修改在内存中自动收敛，不反复弹窗确认；只有当你关闭带有未保存修改的文档时才提醒保存。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison -->
+    <section>
+      <div class="section-head">
+        <h2>和传统 PDF 软件有什么不一样</h2>
+      </div>
+      <div class="compare-box">
+        <table>
+          <thead>
+            <tr>
+              <th>对比项</th>
+              <th>常见商业 / 开源桌面端</th>
+              <th>CAN PDF</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>安装包大小</td>
+              <td>150 MB – 1 GB+</td>
+              <td class="good">~13 MB（macOS `.dmg`）</td>
+            </tr>
+            <tr>
+              <td>登录与付费墙</td>
+              <td>OCR / 合并 / 编辑常需登录或订阅</td>
+              <td class="good">MIT 开源免费，打开即用</td>
+            </tr>
+            <tr>
+              <td>字体处理</td>
+              <td>内嵌庞大字体包或直接缺字乱码</td>
+              <td class="good">直读系统本机字体 + 自动子集化</td>
+            </tr>
+            <tr>
+              <td>AI 协同能力</td>
+              <td>只能在界面里手工点选</td>
+              <td class="good">内置 `canpdf` CLI 与 MCP 原生协议</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- AI & CLI -->
+    <section id="ai">
+      <div class="section-head">
+        <h2>不只是桌面软件，也是 AI Agent 的 PDF 手脚</h2>
+        <p>内置同源单文件命令行工具 <code>canpdf</code> 与标准 MCP 服务，让 Claude、Cursor、Codex 直接读写、OCR 和拼装你的本地 PDF。</p>
+      </div>
+      <div class="grid-2">
+        <div class="cli-card">
+          <div class="comment"># 查看页数与可选文本状态</div>
+          <div>canpdf info contract.pdf --json</div>
+          <br />
+          <div class="comment"># 离线识别扫描件</div>
+          <div>canpdf ocr scan.pdf --pages 1-2 --lang chi_sim+eng --json</div>
+          <br />
+          <div class="comment"># 合并、拆分与删页（默认不覆盖原文件）</div>
+          <div>canpdf merge a.pdf b.pdf -o merged.pdf --json</div>
+          <div>canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json</div>
+        </div>
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <span class="card-tag">适用人群</span>
+            <h3>谁最适合用 CAN PDF？</h3>
+            <p style="margin-bottom: 12px;"><strong>科研与高校师生</strong>：快速翻阅大部头文献、精准修改论文局部文字与导出。</p>
+            <p style="margin-bottom: 12px;"><strong>法务、财务与行政</strong>：合同盖章、页码重排、敏感文件全流程离线处理。</p>
+            <p><strong>开发者与效率用户</strong>：用一条 CLI 或 MCP 把 PDF 批处理接进自己的自动化工作流。</p>
+          </div>
+          <div style="margin-top: 16px;">
+            <a class="btn btn-secondary" href="https://github.com/canhe0305/CAN-PDF#4-canpdf-cli-%E4%B8%8E-mcp-%E5%8E%9F%E7%94%9F%E6%8E%A5%E5%85%A5">查看 MCP 配置说明</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="section-head">
+        <h2>常见问题</h2>
+      </div>
+      <div class="faq-item">
+        <h3>为什么功能完整，安装包却只有 13 MB？</h3>
+        <p>CAN PDF 基于 Rust 与 Tauri v2 构建，直接复用操作系统自带的 WebView 渲染引擎、本机系统字体和系统离线 OCR 接口，不捆绑 Chromium 内核、Java 运行时或数百兆外部模型。</p>
+      </div>
+      <div class="faq-item">
+        <h3>文档真的不会上传到任何服务器吗？</h3>
+        <p>不会。软件没有后台服务端，也没有账号登录与统计埋点，所有打开、编辑、OCR 和保存都在你的本机完成。</p>
+      </div>
+      <div class="faq-item">
+        <h3>macOS 下载后首次打开提示“已损坏”或“无法验证开发者”怎么办？</h3>
+        <p>由于开源构建暂未接入付费 Apple Developer 公证证书，浏览器下载的文件会被系统加上隔离标记。将 <code>CAN PDF.app</code> 拖入「应用程序」后，在终端运行一次 <code>xattr -cr "/Applications/CAN PDF.app"</code> 即可正常打开。</p>
+      </div>
+    </section>
+
+    <div class="cta-banner">
+      <h2>把 PDF 处理还给轻快、安静的本地桌面</h2>
+      <p>13 MB 下载包，支持 macOS (Apple Silicon / Intel) 与 Windows，完全开源免费。</p>
+      <a class="btn btn-light" href="https://github.com/canhe0305/CAN-PDF/releases">前往 GitHub Releases 下载</a>
+    </div>
+  </main>
+
+  <footer class="container">
+    <span>CAN PDF · MIT License</span>
+    <span><a href="https://github.com/canhe0305/CAN-PDF">GitHub</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">Releases</a></span>
+  </footer>
+</body>
+</html>

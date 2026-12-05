@@ -4,7 +4,7 @@
   <p><strong>13 MB 安装包的纯本地桌面 PDF 工具箱 —— 阅读、原位编辑、页面拼装、签名与 AI/MCP 接管</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/index.html">产品主页 (Web Landing Page)</a>
   </p>
 
   <p>
