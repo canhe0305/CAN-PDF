@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -31,6 +32,20 @@ pub enum PluginTransport {
     },
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginEntry {
+    #[serde(flatten)]
+    pub manifest: PluginManifest,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct PluginState {
+    #[serde(default)]
+    disabled: HashSet<String>,
+}
+
 fn default_method() -> String {
     "POST".into()
 }
@@ -41,13 +56,34 @@ pub fn plugins_dir() -> Option<PathBuf> {
         .map(|home| PathBuf::from(home).join(".can-pdf").join("plugins"))
 }
 
-fn load_plugins_from_dir(dir: &std::path::Path) -> Vec<PluginManifest> {
+fn state_path(dir: &Path) -> PathBuf {
+    dir.join("state.json")
+}
+
+fn read_state(dir: &Path) -> PluginState {
+    let Ok(raw) = std::fs::read_to_string(state_path(dir)) else {
+        return PluginState::default();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn write_state(dir: &Path, state: &PluginState) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("创建插件目录失败：{e}"))?;
+    let bytes = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
+    std::fs::write(state_path(dir), bytes).map_err(|e| format!("保存插件状态失败：{e}"))
+}
+
+fn load_plugins_from_dir(dir: &Path) -> Vec<PluginEntry> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
+    let state = read_state(dir);
     let mut plugins = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
+        if path.file_name().and_then(|n| n.to_str()) == Some("state.json") {
+            continue;
+        }
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
@@ -56,16 +92,77 @@ fn load_plugins_from_dir(dir: &std::path::Path) -> Vec<PluginManifest> {
         };
         if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&raw) {
             if !manifest.id.trim().is_empty() && !manifest.name.trim().is_empty() {
-                plugins.push(manifest);
+                let enabled = !state.disabled.contains(&manifest.id);
+                plugins.push(PluginEntry { manifest, enabled });
             }
         }
     }
-    plugins.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    plugins.sort_by(|a, b| {
+        a.manifest
+            .name
+            .to_lowercase()
+            .cmp(&b.manifest.name.to_lowercase())
+    });
     plugins
 }
 
+fn set_enabled_in_dir(dir: &Path, id: &str, enabled: bool) -> Result<Vec<PluginEntry>, String> {
+    let mut state = read_state(dir);
+    if enabled {
+        state.disabled.remove(id);
+    } else {
+        state.disabled.insert(id.to_owned());
+    }
+    write_state(dir, &state)?;
+    Ok(load_plugins_from_dir(dir))
+}
+
+fn install_in_dir(dir: &Path, source_path: &Path) -> Result<Vec<PluginEntry>, String> {
+    let raw = std::fs::read_to_string(source_path).map_err(|e| format!("读取插件清单失败：{e}"))?;
+    let manifest: PluginManifest =
+        serde_json::from_str(&raw).map_err(|e| format!("插件清单格式无效：{e}"))?;
+    let id = manifest.id.trim();
+    if id.is_empty()
+        || manifest.name.trim().is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("插件 id 或名称无效（id 仅允许字母、数字、-、_）。".into());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("创建插件目录失败：{e}"))?;
+    std::fs::write(dir.join(format!("{id}.json")), raw.as_bytes())
+        .map_err(|e| format!("写入插件清单失败：{e}"))?;
+    Ok(load_plugins_from_dir(dir))
+}
+
+fn uninstall_in_dir(dir: &Path, id: &str) -> Result<Vec<PluginEntry>, String> {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.file_name().and_then(|n| n.to_str()) == Some("state.json")
+                || path.extension().and_then(|e| e.to_str()) != Some("json")
+            {
+                continue;
+            }
+            if let Ok(raw) = std::fs::read_to_string(&path) {
+                if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&raw) {
+                    if manifest.id == id {
+                        std::fs::remove_file(&path).map_err(|e| format!("卸载插件失败：{e}"))?;
+                    }
+                }
+            }
+        }
+    }
+    let mut state = read_state(dir);
+    if state.disabled.remove(id) {
+        write_state(dir, &state)?;
+    }
+    Ok(load_plugins_from_dir(dir))
+}
+
 #[tauri::command]
-pub fn list_plugins() -> Vec<PluginManifest> {
+pub fn list_plugins() -> Vec<PluginEntry> {
     let Some(dir) = plugins_dir() else {
         return Vec::new();
     };
@@ -73,16 +170,38 @@ pub fn list_plugins() -> Vec<PluginManifest> {
 }
 
 #[tauri::command]
+pub fn set_plugin_enabled(id: String, enabled: bool) -> Result<Vec<PluginEntry>, String> {
+    let dir = plugins_dir().ok_or_else(|| "无法定位用户插件目录。".to_string())?;
+    set_enabled_in_dir(&dir, &id, enabled)
+}
+
+#[tauri::command]
+pub fn install_plugin_manifest(source_path: String) -> Result<Vec<PluginEntry>, String> {
+    let dir = plugins_dir().ok_or_else(|| "无法定位用户插件目录。".to_string())?;
+    install_in_dir(&dir, Path::new(&source_path))
+}
+
+#[tauri::command]
+pub fn uninstall_plugin(id: String) -> Result<Vec<PluginEntry>, String> {
+    let dir = plugins_dir().ok_or_else(|| "无法定位用户插件目录。".to_string())?;
+    uninstall_in_dir(&dir, &id)
+}
+
+#[tauri::command]
 pub fn invoke_cli_plugin(
     id: String,
     payload: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let manifest = list_plugins()
+    let entry = list_plugins()
         .into_iter()
-        .find(|p| p.id == id)
+        .find(|p| p.manifest.id == id)
         .ok_or_else(|| format!("未找到插件：{id}"))?;
 
-    let PluginTransport::Cli { command, args } = manifest.transport else {
+    if !entry.enabled {
+        return Err("该插件当前未启用，请先在插件管理中开启。".into());
+    }
+
+    let PluginTransport::Cli { command, args } = entry.manifest.transport else {
         return Err("HTTP 类型插件请直接由前端请求本地接口。".into());
     };
 
@@ -118,13 +237,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loads_http_and_cli_plugin_manifests_from_directory() {
-        let dir = std::env::temp_dir().join(format!("canpdf_plugins_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    fn installs_toggles_and_uninstalls_plugins_like_addons() {
+        let base = std::env::temp_dir().join(format!("canpdf_plugins_{}", std::process::id()));
+        let dir = base.join("plugins");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
 
+        let src = base.join("can-translate.json");
         std::fs::write(
-            dir.join("can-translate.json"),
+            &src,
             r#"{
               "id": "can-translate",
               "name": "CAN Translate",
@@ -138,19 +259,19 @@ mod tests {
         )
         .unwrap();
 
-        std::fs::write(dir.join("broken.json"), "not-json").unwrap();
-
-        let plugins = load_plugins_from_dir(&dir);
+        let plugins = install_in_dir(&dir, &src).unwrap();
         assert_eq!(plugins.len(), 1);
-        assert_eq!(plugins[0].id, "can-translate");
-        assert_eq!(
-            plugins[0].transport,
-            PluginTransport::Http {
-                endpoint: "http://127.0.0.1:17890/v1/translate".into(),
-                method: "POST".into(),
-            }
-        );
+        assert!(plugins[0].enabled);
 
-        let _ = std::fs::remove_dir_all(&dir);
+        let plugins = set_enabled_in_dir(&dir, "can-translate", false).unwrap();
+        assert!(!plugins[0].enabled);
+
+        let plugins = set_enabled_in_dir(&dir, "can-translate", true).unwrap();
+        assert!(plugins[0].enabled);
+
+        let plugins = uninstall_in_dir(&dir, "can-translate").unwrap();
+        assert!(plugins.is_empty());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
