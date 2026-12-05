@@ -383,3 +383,120 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
     letter-spacing: -1px;
   }
 }
+.cans-plugins-btn {
+  margin-left: auto;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--p-cans-soft);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cans-file-actions + .cans-plugins-btn {
+  margin-left: 0;
+}
+.cans-plugins-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(37, 39, 36, 0.25);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.cans-plugins-modal {
+  width: min(520px, 100%);
+  max-height: 75vh;
+  background: var(--p-cans-paper);
+  color: var(--c-text);
+  border: 1px solid rgba(37, 39, 36, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cans-plugins-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(37, 39, 36, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cans-plugins-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cans-plugins-install {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--c-primary);
+  color: var(--p-cans-paper);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cans-plugins-list {
+  padding: 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cans-plugins-empty {
+  margin: 0;
+  padding: 18px 8px;
+  font-size: 13px;
+  color: var(--c-text-muted);
+  text-align: center;
+}
+.cans-plugin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--p-cans-canvas);
+}
+.cans-plugin-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+.cans-plugin-toggle input {
+  margin-top: 4px;
+}
+.cans-plugin-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cans-plugin-name small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-text-muted);
+}
+.cans-plugin-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--p-cans-soft);
+}
+.cans-plugin-desc {
+  font-size: 12px;
+  color: var(--c-text-muted);
+  margin-top: 2px;
+}
+.cans-plugin-remove {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+  background: var(--p-cans-paper);
+}

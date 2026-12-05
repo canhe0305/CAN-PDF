@@ -35,6 +35,16 @@ import {
 import "@editor/components/cans/workspace.css";
 
 /** Workspace chrome delegates edits, history and exports to Stirling. */
+interface CansPluginEntry {
+  id: string;
+  name: string;
+  version?: string;
+  description?: string;
+  capabilities?: string[];
+  enabled: boolean;
+  transport: { type: "http"; endpoint: string; method?: string } | { type: "cli"; command: string };
+}
+
 export function CansWorkspace() {
   const { t } = useTranslation();
   const { activeFiles, selectors } = useFileContext();
@@ -53,10 +63,13 @@ export function CansWorkspace() {
   const editor = useEditorSession();
   const { updatePreference } = usePreferences();
   const picker = useRef<HTMLInputElement>(null);
+  const pluginPicker = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [plugins, setPlugins] = useState<CansPluginEntry[]>([]);
   const [activeDiskPath, setActiveDiskPath] = useState<string | null>(null);
   const [recentFiles, setRecentFiles] = useState<RecentPdfEntry[]>(() =>
     loadRecentFiles(),
@@ -355,6 +368,26 @@ export function CansWorkspace() {
           void openFiles(files);
         }}
       />
+      <input
+        ref={pluginPicker}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={async (event) => {
+          const picked = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!picked) return;
+          try {
+            const rawJson = await picked.text();
+            const next = await invokeTauri<CansPluginEntry[]>("install_plugin_json", {
+              rawJson,
+            });
+            setPlugins(next ?? []);
+          } catch (error) {
+            setNotice(String(error));
+          }
+        }}
+      />
       <header
         className="cans-titlebar"
         data-macos={
@@ -471,6 +504,23 @@ export function CansWorkspace() {
               </button>
             </div>
           </>
+        )}
+        {isDesktop && (
+          <button
+            type="button"
+            className="cans-plugins-btn"
+            onClick={async () => {
+              setPluginsOpen(true);
+              try {
+                const list = await invokeTauri<CansPluginEntry[]>("list_plugins");
+                setPlugins(list ?? []);
+              } catch (error) {
+                setNotice(String(error));
+              }
+            }}
+          >
+            {t("cans.plugins", "插件")}
+          </button>
         )}
         {isDesktop &&
           !(
@@ -675,6 +725,100 @@ export function CansWorkspace() {
         />
       )}
       <NavigationWarningModal />
+      {pluginsOpen && (
+        <div
+          className="cans-plugins-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("cans.pluginsTitle", "插件管理")}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setPluginsOpen(false);
+          }}
+        >
+          <div className="cans-plugins-modal">
+            <div className="cans-plugins-head">
+              <strong>{t("cans.pluginsTitle", "插件管理")}</strong>
+              <div className="cans-plugins-head-actions">
+                <button
+                  type="button"
+                  className="cans-plugins-install"
+                  onClick={() => pluginPicker.current?.click()}
+                >
+                  {t("cans.installPlugin", "+ 安装插件 (.json)")}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("cans.close", "关闭")}
+                  onClick={() => setPluginsOpen(false)}
+                >
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="cans-plugins-list">
+              {plugins.length === 0 ? (
+                <p className="cans-plugins-empty">
+                  {t(
+                    "cans.pluginsEmpty",
+                    "尚未安装插件。可点击右上角「安装插件 (.json)」，或将 CAN Translate 等配套插件清单放入 ~/.can-pdf/plugins/。",
+                  )}
+                </p>
+              ) : (
+                plugins.map((plugin) => (
+                  <div key={plugin.id} className="cans-plugin-row">
+                    <label className="cans-plugin-toggle">
+                      <input
+                        type="checkbox"
+                        checked={plugin.enabled}
+                        onChange={async (event) => {
+                          try {
+                            const next = await invokeTauri<CansPluginEntry[]>(
+                              "set_plugin_enabled",
+                              { id: plugin.id, enabled: event.currentTarget.checked },
+                            );
+                            setPlugins(next ?? []);
+                          } catch (error) {
+                            setNotice(String(error));
+                          }
+                        }}
+                      />
+                      <div>
+                        <div className="cans-plugin-name">
+                          <span>{plugin.name}</span>
+                          {plugin.version && <small>v{plugin.version}</small>}
+                          <small className="cans-plugin-tag">
+                            {plugin.transport.type.toUpperCase()}
+                          </small>
+                        </div>
+                        {plugin.description && (
+                          <div className="cans-plugin-desc">{plugin.description}</div>
+                        )}
+                      </div>
+                    </label>
+                    <button
+                      type="button"
+                      className="cans-plugin-remove"
+                      onClick={async () => {
+                        try {
+                          const next = await invokeTauri<CansPluginEntry[]>(
+                            "uninstall_plugin",
+                            { id: plugin.id },
+                          );
+                          setPlugins(next ?? []);
+                        } catch (error) {
+                          setNotice(String(error));
+                        }
+                      }}
+                    >
+                      {t("cans.uninstall", "卸载")}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

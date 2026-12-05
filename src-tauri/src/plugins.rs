@@ -117,10 +117,9 @@ fn set_enabled_in_dir(dir: &Path, id: &str, enabled: bool) -> Result<Vec<PluginE
     Ok(load_plugins_from_dir(dir))
 }
 
-fn install_in_dir(dir: &Path, source_path: &Path) -> Result<Vec<PluginEntry>, String> {
-    let raw = std::fs::read_to_string(source_path).map_err(|e| format!("读取插件清单失败：{e}"))?;
+fn install_raw_in_dir(dir: &Path, raw: &str) -> Result<Vec<PluginEntry>, String> {
     let manifest: PluginManifest =
-        serde_json::from_str(&raw).map_err(|e| format!("插件清单格式无效：{e}"))?;
+        serde_json::from_str(raw).map_err(|e| format!("插件清单格式无效：{e}"))?;
     let id = manifest.id.trim();
     if id.is_empty()
         || manifest.name.trim().is_empty()
@@ -134,6 +133,11 @@ fn install_in_dir(dir: &Path, source_path: &Path) -> Result<Vec<PluginEntry>, St
     std::fs::write(dir.join(format!("{id}.json")), raw.as_bytes())
         .map_err(|e| format!("写入插件清单失败：{e}"))?;
     Ok(load_plugins_from_dir(dir))
+}
+
+fn install_in_dir(dir: &Path, source_path: &Path) -> Result<Vec<PluginEntry>, String> {
+    let raw = std::fs::read_to_string(source_path).map_err(|e| format!("读取插件清单失败：{e}"))?;
+    install_raw_in_dir(dir, &raw)
 }
 
 fn uninstall_in_dir(dir: &Path, id: &str) -> Result<Vec<PluginEntry>, String> {
@@ -179,6 +183,12 @@ pub fn set_plugin_enabled(id: String, enabled: bool) -> Result<Vec<PluginEntry>,
 pub fn install_plugin_manifest(source_path: String) -> Result<Vec<PluginEntry>, String> {
     let dir = plugins_dir().ok_or_else(|| "无法定位用户插件目录。".to_string())?;
     install_in_dir(&dir, Path::new(&source_path))
+}
+
+#[tauri::command]
+pub fn install_plugin_json(raw_json: String) -> Result<Vec<PluginEntry>, String> {
+    let dir = plugins_dir().ok_or_else(|| "无法定位用户插件目录。".to_string())?;
+    install_raw_in_dir(&dir, &raw_json)
 }
 
 #[tauri::command]

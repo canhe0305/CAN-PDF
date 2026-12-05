@@ -58,6 +58,7 @@ pub fn run() {
             plugins::list_plugins,
             plugins::set_plugin_enabled,
             plugins::install_plugin_manifest,
+            plugins::install_plugin_json,
             plugins::uninstall_plugin,
             plugins::invoke_cli_plugin,
             app_minimize,
