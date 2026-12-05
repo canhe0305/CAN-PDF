@@ -384,22 +384,23 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   }
 }
 .cans-plugins-btn {
-  margin-left: auto;
-  padding: 5px 12px;
-  border-radius: 8px;
+  margin-left: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
   background: var(--p-cans-soft);
-  color: var(--c-text);
-  font-size: 13px;
+  color: var(--c-text-muted);
+  font-size: 12px;
   font-weight: 500;
 }
-.cans-file-actions + .cans-plugins-btn {
-  margin-left: 0;
+.cans-plugins-btn:hover {
+  color: var(--c-text);
 }
 .cans-plugins-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
-  background: rgba(37, 39, 36, 0.25);
+  z-index: 200;
+  background: rgba(37, 39, 36, 0.38);
+  backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
   padding: 20px;
@@ -407,11 +408,11 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
 .cans-plugins-modal {
   width: min(520px, 100%);
   max-height: 75vh;
-  background: var(--p-cans-paper);
-  color: var(--c-text);
-  border: 1px solid rgba(37, 39, 36, 0.14);
+  background: var(--p-cans-paper, #fdfdfc);
+  color: var(--c-text, #252724);
+  border: 1px solid rgba(37, 39, 36, 0.16);
   border-radius: 14px;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -432,8 +433,8 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
 .cans-plugins-install {
   padding: 6px 12px;
   border-radius: 8px;
-  background: var(--c-primary);
-  color: var(--p-cans-paper);
+  background: var(--c-primary, #3f4843);
+  color: var(--p-cans-paper, #fdfdfc);
   font-size: 12px;
   font-weight: 600;
 }
@@ -458,7 +459,7 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   gap: 12px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--p-cans-canvas);
+  background: var(--p-cans-canvas, #ededeb);
 }
 .cans-plugin-toggle {
   display: flex;
@@ -497,6 +498,6 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   padding: 5px 10px;
   border-radius: 6px;
   font-size: 12px;
-  color: var(--c-text-muted);
-  background: var(--p-cans-paper);
+  color: var(--c-text-muted, #818580);
+  background: var(--p-cans-paper, #fdfdfc);
 }

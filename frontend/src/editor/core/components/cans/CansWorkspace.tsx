@@ -505,7 +505,7 @@ export function CansWorkspace() {
             </div>
           </>
         )}
-        {isDesktop && (
+        {isDesktop && hasFiles && (
           <button
             type="button"
             className="cans-plugins-btn"
