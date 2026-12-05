@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="frontend/public/cans-icon.svg" width="96" height="96" alt="CAN PDF Logo" />
+  <img src="src-tauri/icons/icon.png" width="128" height="128" alt="CAN PDF Logo" />
 </p>
 
 <p align="center">
@@ -19,19 +19,22 @@
 
 ##  核心特色 (Key Features)
 
-* 以文件为中心的UI设计
-* 采用现代沉浸式极简无边框窗口。支持标题栏任意区域平滑拖拽移动、双击最大化/还原，窗口控制按钮融入应用原生设计，关闭时提供贴心的未保存工作拦截保护。
+* **以文件为中心的四合一无缝工作区（阅读 / 编辑原文 / 页面 / 电子签名）**  
+  采用现代沉浸式极简无边框窗口与多标签页设计，支持本地原子覆盖保存与最近打开列表；四大模式切换时自动在内存中收敛修改、零弹窗打断，后台常驻预热阅读器使「编辑原文 → 阅读」切换即刻响应，仅在关闭前存在未落盘修改时提醒确认。
 
-* 100% 本地离线与数据主权 (100% Local & Privacy-First)  
-  无任何后端依赖，不上传任何文档至第三方云端。所有文本编辑、页面拼装、密码解密均在电脑本地内存完成，保障敏感文档绝对安全。
+* **100% 本地离线与数据主权 (100% Local & Privacy-First)**  
+  无任何后端依赖，不上传任何文档至第三方云端。所有文本编辑、页面拼装、密码解密以及系统原生离线 OCR（Windows WinRT / macOS Vision）均在本地完成，保障敏感文档绝对安全。
 
-* 极致轻量与原生性能 (Lightweight & Native Performance)  
-  基于 **Tauri 2 (Rust)** 打造，调用系统原生现代化内核（Windows WebView2 / macOS WebKit）。体积仅数十兆，内存占用极低，告别 Electron 与 Java JRE 的资源臃肿。
+* **极致轻量与原生性能 (Lightweight & Native Performance)**  
+  基于 **Tauri 2 (Rust)** 打造，调用系统原生 WebView2 / WebKit；内置 Rust 零拷贝 IPC、内存映射 PDF 读取及 TrueType 字体子集嵌入（自动按实际使用字符裁剪中文字体，导出的 PDF 体积轻巧且排版准确）。
 
-* 深度行级原位编辑 (Line-Level In-Place Editing)
-  针对学术论文、公文等高密度排版，默认采用行级绝对坐标原位微调（Line-Mode）与自适应右向延展，彻底解决段落自动重排导致的错位、挤字、行尾截断与字形跳动。
+* **深度行级原位编辑 (Line-Level In-Place Editing)**  
+  针对学术论文、公文等高密度排版，采用行级绝对坐标原位微调、Acrobat 风格可编辑轮廓提示与高帧率缩放，配合背景底图自动锁定防误拖，彻底解决段落重排错位与误选背景的问题。
 
-* 跨平台开箱即用 (Cross-Platform Ready)  
+* **顺手的电子签名 (Sign & Stamp)**  
+  支持手写、文字与图片签名库管理；盖章一次后自动退出连续放置并选中当前签名，直接拖动位置或四角缩放。
+
+* **跨平台开箱即用 (Cross-Platform Ready)**  
   内置 GitHub Actions 全自动多平台编译流水线，支持一键为 **Windows** 和 **macOS (Apple Silicon M1~M4 / Intel)** 构建原生安装包。
 
 ---

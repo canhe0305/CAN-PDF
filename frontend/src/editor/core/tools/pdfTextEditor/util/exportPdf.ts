@@ -17,6 +17,21 @@ import {
   assertSavedPdf,
 } from "@editor/tools/pdfTextEditor/util/savedBytes";
 
+function containsAscii(bytes: Uint8Array, token: string): boolean {
+  const len = token.length;
+  if (len === 0 || bytes.length < len) return false;
+  const first = token.charCodeAt(0);
+  const limit = bytes.length - len;
+  outer: for (let i = 0; i <= limit; i++) {
+    if (bytes[i] !== first) continue;
+    for (let j = 1; j < len; j++) {
+      if (bytes[i + j] !== token.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 /** Serialize the editor document to a Blob plus the download filename. */
 export async function exportToBlob(
   doc: EditorDocument,
@@ -79,7 +94,10 @@ export async function exportToBlob(
   // repair removes the ParentTree slot an edit to that element is addressed by,
   // and the edit would then fail the save.
   const regenerated = doc.regeneratedPages();
-  if (regenerated.length > 0) {
+  if (
+    regenerated.length > 0 &&
+    (containsAscii(bytes, "/StructTreeRoot") || containsAscii(bytes, "/ObjStm"))
+  ) {
     try {
       const repaired = await repairStructure(bytes, {
         pages: regenerated,
@@ -124,7 +142,12 @@ async function serializeEdits(
   let bytes = PdfiumSave.serialize(doc, { incremental });
   const regenerated = doc.regeneratedPages();
 
-  if (regenerated.length > 0 && doc.openedBytes.length > 0) {
+  if (
+    regenerated.length > 0 &&
+    doc.openedBytes.length > 0 &&
+    (containsAscii(doc.openedBytes, "/Shading") ||
+      containsAscii(doc.openedBytes, "/ObjStm"))
+  ) {
     try {
       const repaired = await preserveShadings(bytes, doc.openedBytes, {
         pages: regenerated,

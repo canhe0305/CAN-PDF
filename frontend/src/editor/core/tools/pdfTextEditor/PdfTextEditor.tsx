@@ -196,6 +196,8 @@ export default function PdfTextEditor(_props: BaseToolProps) {
             [edited],
             parentStub,
             toolId,
+            undefined,
+            { reuseParentMetadata: toolId === "pdfTextEditor" },
           );
           if (!isCurrent()) return null;
           assertFilesNotBlocked(policyIds);

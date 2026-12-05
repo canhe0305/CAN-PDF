@@ -88,6 +88,12 @@ export default function Workbench() {
   const [viewerToolbarCollapsed, setViewerToolbarCollapsed] = useState(false);
   const showReopenTab = currentView === "viewer" && viewerToolbarCollapsed;
 
+  const keepViewerMounted =
+    activeFiles.length > 0 &&
+    !previewFile &&
+    !takeover &&
+    (currentView === "viewer" || currentView === "custom:pdfTextEditor");
+
   // The WorkbenchBar carries file-scoped actions, so it only shows once a file
   // is open or a custom view supplies content; otherwise the search floats.
   const activeCustomView = customWorkbenchViews.find(
@@ -294,7 +300,46 @@ export default function Workbench() {
             </Center>
           }
         >
-          {renderMainContent()}
+          {keepViewerMounted && (
+            <div
+              aria-hidden={currentView !== "viewer"}
+              style={
+                currentView === "viewer"
+                  ? {
+                      flex: 1,
+                      height: "100%",
+                      minHeight: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                    }
+                  : {
+                      position: "absolute",
+                      inset: 0,
+                      visibility: "hidden",
+                      pointerEvents: "none",
+                      zIndex: 0,
+                    }
+              }
+            >
+              <Viewer previewFile={previewFile} onClose={handlePreviewClose} />
+            </div>
+          )}
+          {(!keepViewerMounted || currentView !== "viewer") && (
+            <div
+              style={{
+                position: "relative",
+                zIndex: 1,
+                flex: 1,
+                height: "100%",
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "var(--c-bg)",
+              }}
+            >
+              {renderMainContent()}
+            </div>
+          )}
         </Suspense>
       </Box>
       <FeedbackTag />

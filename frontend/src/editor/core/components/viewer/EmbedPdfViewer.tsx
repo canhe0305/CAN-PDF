@@ -539,7 +539,7 @@ const EmbedPdfViewerContent = ({
     unregisterNavigationWarningHandlers,
   } = useNavigationGuard();
 
-  const { selectedTool } = useNavigationState();
+  const { selectedTool, workbench } = useNavigationState();
 
   useEffect(() => {
     if (selectedTool !== "redact") {
@@ -966,30 +966,34 @@ const EmbedPdfViewerContent = ({
     hasAnnotationChangesRef.current = false;
     historyRevisionRef.current = 0;
     savedHistoryRevisionRef.current = 0;
-    setHasUnsavedChanges(false);
+    if (workbench === "viewer") {
+      setHasUnsavedChanges(false);
+    }
     setRedactionsApplied(false);
   }, [
     currentFileStableId,
     currentFileId,
     setHasUnsavedChanges,
     setRedactionsApplied,
+    workbench,
   ]);
 
   const previousSignaturesAppliedRef = useRef(signaturesApplied);
   useEffect(() => {
     const wasApplied = previousSignaturesAppliedRef.current;
     previousSignaturesAppliedRef.current = signaturesApplied;
-    if (wasApplied || !signaturesApplied) return;
+    if (wasApplied || !signaturesApplied || workbench !== "viewer") return;
     // Signature Apply saves through FileContext rather than the viewer save callback.
     savedHistoryRevisionRef.current = historyRevisionRef.current;
     hasAnnotationChangesRef.current = false;
     setHasUnsavedChanges(false);
-  }, [signaturesApplied, setHasUnsavedChanges]);
+  }, [signaturesApplied, setHasUnsavedChanges, workbench]);
 
   // Watch the annotation history API to detect when the document becomes "dirty".
   // We treat any change that makes the history undoable as unsaved changes until
   // the user explicitly applies them via applyChanges.
   useEffect(() => {
+    if (workbench !== "viewer") return;
     const historyApi = historyApiRef.current;
     if (!historyApi || !historyApi.subscribe) {
       return;
@@ -1043,7 +1047,7 @@ const EmbedPdfViewerContent = ({
 
   // Register checker for unsaved changes (annotations only for now)
   useEffect(() => {
-    if (previewFile || isFormFillToolActive) {
+    if (previewFile || isFormFillToolActive || workbench !== "viewer") {
       return;
     }
 
@@ -1076,6 +1080,7 @@ const EmbedPdfViewerContent = ({
     unregisterUnsavedChangesChecker,
     isManualRedactMode,
     redactionsApplied,
+    workbench,
   ]);
 
   // Save changes - save annotations and redactions to file (overwrites active file)
@@ -1410,7 +1415,7 @@ const EmbedPdfViewerContent = ({
 
   // Register navigation warning handlers so the global modal can call our save/discard logic
   useEffect(() => {
-    if (previewFile || isFormFillToolActive) return;
+    if (previewFile || isFormFillToolActive || workbench !== "viewer") return;
 
     registerNavigationWarningHandlers({
       onApplyAndContinue: async () => {
@@ -1437,6 +1442,7 @@ const EmbedPdfViewerContent = ({
     discardAndSaveApplied,
     registerNavigationWarningHandlers,
     unregisterNavigationWarningHandlers,
+    workbench,
   ]);
 
   // Veto the byte swap for a key whose visual state is already on screen.
