@@ -37,6 +37,16 @@ pub struct Line {
     pub y1: f64,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrPageResult {
+    pub page: u32,
+    pub width: u32,
+    pub height: u32,
+    pub text: String,
+    pub lines: Vec<Line>,
+}
+
 // Keep the guard inside the blocking task. Closing a dialog may stop waiting,
 // but must never permit overlapping native recognition jobs to accumulate.
 #[derive(Default)]
@@ -112,6 +122,14 @@ pub async fn system_ocr_recognize(
     .map_err(|e| e.to_string())?
 }
 
+pub fn ocr_pdf_pages(
+    path: &std::path::Path,
+    pages: &[u32],
+    language: &str,
+) -> Result<(String, Vec<OcrPageResult>), String> {
+    platform::ocr_pdf_pages(path, pages, language)
+}
+
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 mod platform {
     use super::*;
@@ -120,6 +138,13 @@ mod platform {
     }
     pub fn recognize(_: &Request, _: &[u8]) -> Result<Vec<Line>, String> {
         Err("系统 OCR 不可用。".into())
+    }
+    pub fn ocr_pdf_pages(
+        _: &std::path::Path,
+        _: &[u32],
+        _: &str,
+    ) -> Result<(String, Vec<OcrPageResult>), String> {
+        Err("当前系统没有可用的 PDF OCR 接口。".into())
     }
 }
 

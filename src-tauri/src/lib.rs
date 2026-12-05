@@ -4,8 +4,10 @@ mod binary;
 mod files;
 mod font_subset;
 mod fonts;
+pub mod mcp;
 mod pdf_engine;
-mod system_ocr;
+pub mod pdf_ops;
+pub mod system_ocr;
 
 #[tauri::command]
 fn app_minimize(window: tauri::Window) -> Result<(), String> {

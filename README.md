@@ -37,6 +37,47 @@
 * **跨平台开箱即用 (Cross-Platform Ready)**  
   内置 GitHub Actions 全自动多平台编译流水线，支持一键为 **Windows** 和 **macOS (Apple Silicon M1~M4 / Intel)** 构建原生安装包。
 
+* **AI 与命令行原生接管 (`canpdf` CLI & MCP Server)**  
+  内置零外部依赖的单文件原生命令行工具 `canpdf.exe` 与标准 **MCP (Model Context Protocol)** `stdio` 服务；支持 `--json` 结构化输出与默认只写新文件保护，让 Codex / Claude / Cursor 等 AI Agent 直接查看、提取文本、执行 Windows 离线 OCR 以及合并/拆分/旋转/删页。
+
+---
+
+## 🤖 命令行与 AI / MCP 接口 (`canpdf`)
+
+`canpdf.exe` 与桌面端共享底层 Rust 服务，无需打开图形界面即可直接批处理或由 AI Agent 接管调用：
+
+```bash
+# 查看 PDF 元数据、页数、尺寸与是否含可选文本（JSON 格式）
+canpdf info document.pdf --json
+
+# 按页提取嵌入式文本
+canpdf text document.pdf --pages 1-3,5 --json
+
+# 无图形界面直接调用 Windows 系统离线 OCR（扫描件识别）
+canpdf ocr scan.pdf --pages 1-2 --lang chi_sim+eng --json
+
+# 合并 / 拆分 / 旋转 / 删页（默认禁止覆盖已有文件，需显式传入 --overwrite）
+canpdf merge a.pdf b.pdf -o merged.pdf --json
+canpdf split book.pdf --pages 1-3,8 -o part.pdf --json
+canpdf rotate report.pdf --pages 2 --angle 90 -o rotated.pdf --json
+canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json
+```
+
+### 接入 MCP 客户端（Codex / Claude Desktop / Cursor / Antigravity）
+
+在 MCP 配置文件中添加 `canpdf` `stdio` 服务即可直接暴露 `pdf_info`、`pdf_extract_text`、`pdf_ocr`、`pdf_merge`、`pdf_split`、`pdf_rotate`、`pdf_delete_pages` 共 7 个工具：
+
+```json
+{
+  "mcpServers": {
+    "canpdf": {
+      "command": "E:\\AI CODING\\CAN PDF\\canpdf.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
 ---
 
 ## 🚀 快速下载与安装 (Downloads)

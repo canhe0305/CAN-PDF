@@ -25,7 +25,7 @@ fn validate_pdf_path(raw: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn atomic_write_pdf(target: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn atomic_write_pdf(target: &Path, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() < 5 || !bytes.starts_with(b"%PDF-") {
         return Err("写入失败：无效的 PDF 数据。".into());
     }

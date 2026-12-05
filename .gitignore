@@ -1,6 +1,8 @@
 ### Eclipse ###
 .metadata
 bin/
+!src-tauri/src/bin/
+!src-tauri/src/bin/*.rs
 tmp/
 *.tmp
 *.bak
