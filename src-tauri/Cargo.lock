@@ -361,6 +361,7 @@ dependencies = [
 name = "can-pdf"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "clap",
  "lopdf",
  "memmap2",

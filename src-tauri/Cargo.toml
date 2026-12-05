@@ -35,6 +35,9 @@ memmap2 = "0.9.12"
 winreg = "0.55"
 windows = { version = "0.62.2", features = ["Data_Pdf", "Foundation", "Media_Ocr", "Globalization", "Graphics_Imaging", "Storage_Streams", "Win32_System_WinRT"] }
 
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"
+
 [profile.release]
 codegen-units = 1
 lto = true
