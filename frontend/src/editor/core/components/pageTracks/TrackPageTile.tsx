@@ -8,7 +8,7 @@ import { Tooltip } from "@editor/components/shared/Tooltip";
 import HoverActionMenu, {
   HoverAction,
 } from "@editor/components/shared/HoverActionMenu";
-import { useIsMobile } from "@editor/hooks/useIsMobile";
+import { useIsTouch } from "@editor/hooks/useIsMobile";
 import { PrivateContent } from "@editor/components/shared/PrivateContent";
 import { FileId } from "@editor/types/file";
 import { TrackPage } from "@editor/components/pageTracks/types";
@@ -112,7 +112,8 @@ function TrackPageTileImpl({
   onShift,
 }: TrackPageTileProps) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
+  const isTouch = useIsTouch();
+  const forceControlsVisible = isTouch && selected;
   const dragData = { type: "page", pageId: page.id, fileId: trackFileId };
   const {
     attributes,
@@ -149,7 +150,7 @@ function TrackPageTileImpl({
     () => [
       {
         id: "view",
-        icon: <Icon name="eye" size={16} />,
+        icon: <Icon name="eye" size={14} />,
         label: t("pageTracks.viewPage", "View page"),
         onClick: (event) => {
           event.stopPropagation();
@@ -158,7 +159,7 @@ function TrackPageTileImpl({
       },
       {
         id: "rotate-left",
-        icon: <Icon name="rotate-ccw" size={16} />,
+        icon: <Icon name="rotate-ccw" size={14} />,
         label: t("pageTracks.rotateLeft", "Rotate left"),
         onClick: (event) => {
           event.stopPropagation();
@@ -167,7 +168,7 @@ function TrackPageTileImpl({
       },
       {
         id: "rotate-right",
-        icon: <Icon name="rotate-cw" size={16} />,
+        icon: <Icon name="rotate-cw" size={14} />,
         label: t("pageTracks.rotateRight", "Rotate right"),
         onClick: (event) => {
           event.stopPropagation();
@@ -176,7 +177,7 @@ function TrackPageTileImpl({
       },
       {
         id: "duplicate",
-        icon: <Icon name="copy-plus" size={16} />,
+        icon: <Icon name="copy-plus" size={14} />,
         label: t("pageTracks.duplicate.page", "Duplicate page"),
         onClick: (event) => {
           event.stopPropagation();
@@ -185,7 +186,7 @@ function TrackPageTileImpl({
       },
       {
         id: "delete",
-        icon: <Icon name="trash" size={16} />,
+        icon: <Icon name="trash" size={14} />,
         label: t("pageTracks.delete.page", "Delete page"),
         color: "var(--c-danger)",
         onClick: (event) => {
@@ -269,7 +270,7 @@ function TrackPageTileImpl({
           <ShiftButton
             direction="left"
             label={t("pageTracks.moveLeft", "Move left")}
-            forceVisible={isMobile}
+            forceVisible={forceControlsVisible}
             onShift={() => onShift(page.id, -1)}
           />
         )}
@@ -277,13 +278,13 @@ function TrackPageTileImpl({
           <ShiftButton
             direction="right"
             label={t("pageTracks.moveRight", "Move right")}
-            forceVisible={isMobile}
+            forceVisible={forceControlsVisible}
             onShift={() => onShift(page.id, 1)}
           />
         )}
 
         <HoverActionMenu
-          show={isMobile}
+          show={forceControlsVisible}
           actions={hoverActions}
           position="inside"
           visibility="cssHover"
