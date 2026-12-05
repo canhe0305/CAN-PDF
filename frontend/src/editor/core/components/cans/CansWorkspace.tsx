@@ -357,6 +357,13 @@ export function CansWorkspace() {
       />
       <header
         className="cans-titlebar"
+        data-macos={
+          isDesktop &&
+          typeof navigator !== "undefined" &&
+          /Mac/i.test(navigator.platform || navigator.userAgent)
+            ? "true"
+            : undefined
+        }
         data-tauri-drag-region
         onDoubleClick={(event) => {
           if (
@@ -465,7 +472,11 @@ export function CansWorkspace() {
             </div>
           </>
         )}
-        {isDesktop && (
+        {isDesktop &&
+          !(
+            typeof navigator !== "undefined" &&
+            /Mac/i.test(navigator.platform || navigator.userAgent)
+          ) && (
           <div className="cans-window-controls">
             <button
               aria-label={t("cans.minimize", "最小化")}

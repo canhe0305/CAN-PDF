@@ -59,7 +59,7 @@ jobs:
         working-directory: src-tauri
         env:
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
-        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --target ${{ matrix.target }}
+        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }}
 
       - name: Publish Installers to GitHub Release
         uses: softprops/action-gh-release@v2

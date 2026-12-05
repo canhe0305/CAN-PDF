@@ -45,6 +45,9 @@ html[data-cans][data-app-theme="custom"][data-theme="light"] {
   -webkit-user-select: none;
   app-region: drag;
 }
+.cans-titlebar[data-macos="true"] {
+  padding-left: 84px;
+}
 .cans-titlebar button,
 .cans-titlebar input,
 .cans-titlebar .cans-file-actions,
