@@ -1,15 +1,15 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="108" height="108" alt="CAN PDF Logo" />
   <h1>CAN PDF</h1>
-  <p><strong>13 MB 安装包的纯本地桌面 PDF 工具箱 —— 阅读、原位编辑、页面拼装、签名与 AI/MCP 接管</strong></p>
+  <p><strong>CAN PDF (can-pdf) — 约 11 MB 安装包的纯本地离线桌面 PDF 编辑器（macOS / Windows）：阅读、原位编辑、页面拼装、签名、原生 OCR 与 CLI / MCP</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/index.html">产品主页 (Web Landing Page)</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="https://canhe0305.github.io/CAN-PDF/">产品主页 (Website)</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">下载 Releases</a>
   </p>
 
   <p>
-    <a href="../../releases"><img src="https://img.shields.io/github/v/release/canhe0305/CAN-PDF?style=flat-square&color=3f4843" alt="Release"></a>
-    <img src="https://img.shields.io/badge/macOS%20DMG-~13%20MB-2ea44f?style=flat-square" alt="macOS Size">
+    <a href="https://github.com/canhe0305/CAN-PDF/releases"><img src="https://img.shields.io/github/v/release/canhe0305/CAN-PDF?style=flat-square&color=3f4843" alt="Release"></a>
+    <img src="https://img.shields.io/badge/macOS%20DMG-~11%20MB-2ea44f?style=flat-square" alt="macOS Size">
     <img src="https://img.shields.io/badge/Tauri-v2%20(Rust)-orange?style=flat-square" alt="Tauri v2">
     <img src="https://img.shields.io/badge/Offline-100%25%20Local-blue?style=flat-square" alt="100% Offline">
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License"></a>
@@ -85,7 +85,7 @@ canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json
 
 ## 下载与安装
 
-前往右侧 [**Releases**](../../releases) 下载对应平台的最新构建：
+前往 [**GitHub Releases**](https://github.com/canhe0305/CAN-PDF/releases) 下载对应平台的最新构建：
 
 | 平台与架构 | 安装包 | 说明 |
 | :--- | :--- | :--- |

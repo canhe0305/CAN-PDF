@@ -1,15 +1,15 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="108" height="108" alt="CAN PDF Logo" />
   <h1>CAN PDF</h1>
-  <p><strong>A ~13 MB local-first desktop PDF workspace — Read, Edit in Place, Organize, Sign, and Automate via CLI & MCP</strong></p>
+  <p><strong>CAN PDF (can-pdf) — A ~11 MB local-first offline desktop PDF editor for macOS &amp; Windows: Read, Edit in Place, Organize, Sign, OS-Native OCR, and CLI / MCP</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/index.html">Product Page</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="https://canhe0305.github.io/CAN-PDF/">Website</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">Releases</a>
   </p>
 
   <p>
-    <a href="../../releases"><img src="https://img.shields.io/github/v/release/canhe0305/CAN-PDF?style=flat-square&color=3f4843" alt="Release"></a>
-    <img src="https://img.shields.io/badge/macOS%20DMG-~13%20MB-2ea44f?style=flat-square" alt="macOS Size">
+    <a href="https://github.com/canhe0305/CAN-PDF/releases"><img src="https://img.shields.io/github/v/release/canhe0305/CAN-PDF?style=flat-square&color=3f4843" alt="Release"></a>
+    <img src="https://img.shields.io/badge/macOS%20DMG-~11%20MB-2ea44f?style=flat-square" alt="macOS Size">
     <img src="https://img.shields.io/badge/Tauri-v2%20(Rust)-orange?style=flat-square" alt="Tauri v2">
     <img src="https://img.shields.io/badge/Offline-100%25%20Local-blue?style=flat-square" alt="100% Offline">
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License"></a>
@@ -78,7 +78,7 @@ Register the MCP `stdio` server to expose `pdf_info`, `pdf_extract_text`, `pdf_o
 
 ## Downloads
 
-Grab the latest installers from [**Releases**](../../releases):
+Grab the latest installers from [**GitHub Releases**](https://github.com/canhe0305/CAN-PDF/releases):
 
 | Platform | Package | Notes |
 | :--- | :--- | :--- |

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://canhe0305.github.io/CAN-PDF/sitemap.xml
