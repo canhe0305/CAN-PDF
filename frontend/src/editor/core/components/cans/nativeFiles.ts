@@ -1,3 +1,5 @@
+import { listen } from "@tauri-apps/api/event";
+
 export interface RecentPdfEntry {
   path: string;
   name: string;
@@ -109,6 +111,45 @@ export async function getLaunchPdfPath(): Promise<string | null> {
   return typeof result === "string" && result.trim().length > 0
     ? result
     : null;
+}
+
+function normalizeOpenPaths(raw: unknown): string[] {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const paths: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (trimmed.length > 0 && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      paths.push(trimmed);
+    }
+  }
+  return paths;
+}
+
+export async function takePendingOpenPdfPaths(): Promise<string[]> {
+  const result = await invokeTauri("take_pending_open_files");
+  return normalizeOpenPaths(result);
+}
+
+export async function subscribeOpenPdfEvents(
+  onPaths: (paths: string[]) => void,
+): Promise<() => void> {
+  if (!isTauriDesktop()) return () => {};
+  const unlisten = await listen<string[] | string>("cans:open-file", (event) => {
+    const paths = normalizeOpenPaths(event.payload);
+    if (paths.length > 0) {
+      onPaths(paths);
+    }
+  });
+  return () => {
+    void unlisten();
+  };
 }
 
 export function loadRecentFiles(): RecentPdfEntry[] {

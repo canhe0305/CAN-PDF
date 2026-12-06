@@ -31,9 +31,10 @@ fn app_close(window: tauri::Window) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(system_ocr::Jobs::default())
         .manage(pdf_engine::PdfStore::default())
+        .manage(files::OpenedFileQueue::from_env_args())
         .register_uri_scheme_protocol("canpdf", |ctx, request| {
             let store = ctx.app_handle().state::<pdf_engine::PdfStore>();
             let range = request
@@ -52,6 +53,7 @@ pub fn run() {
             files::read_local_pdf,
             files::write_local_pdf,
             files::get_launch_file,
+            files::take_pending_open_files,
             pdf_engine::open_mmap_pdf,
             pdf_engine::close_mmap_pdf,
             pdf_engine::read_mmap_range,
@@ -65,6 +67,13 @@ pub fn run() {
             app_toggle_maximize,
             app_close,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("CAN PDF 启动失败");
+
+    app.run(|_app_handle, _event| {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        if let tauri::RunEvent::Opened { urls } = _event {
+            files::handle_opened_urls(_app_handle, urls);
+        }
+    });
 }

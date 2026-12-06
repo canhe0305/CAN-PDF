@@ -32,8 +32,20 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "fileAssociations": [
+      {
+        "ext": ["pdf"],
+        "name": "PDF Document",
+        "description": "Portable Document Format (PDF)",
+        "mimeType": "application/pdf",
+        "role": "Editor",
+        "rank": "Default",
+        "contentTypes": ["com.adobe.pdf"]
+      }
+    ],
     "macOS": {
-      "minimumSystemVersion": "10.15"
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
     }
   }
 }

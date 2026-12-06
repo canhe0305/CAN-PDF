@@ -22,13 +22,14 @@ import { UnsavedChangesDialog } from "@editor/components/shared/UnsavedChangesDi
 import { useCansModeWorkflow } from "@editor/components/cans/useCansModeWorkflow";
 import { usePreferences } from "@editor/contexts/PreferencesContext";
 import {
-  getLaunchPdfPath,
   invokeTauri,
   isTauriDesktop,
   loadRecentFiles,
   readLocalPdfFile,
   recordRecentFile,
   removeRecentFile,
+  subscribeOpenPdfEvents,
+  takePendingOpenPdfPaths,
   writeLocalPdfAtomic,
   type RecentPdfEntry,
 } from "@editor/components/cans/nativeFiles";
@@ -148,31 +149,57 @@ export function CansWorkspace() {
       t,
     ],
   );
-  const openDiskPath = useCallback(
-    async (path: string) => {
-      if (opening) return;
+  const openingRef = useRef(false);
+  const queuedOpenPathsRef = useRef<string[]>([]);
+  const openDiskPathsRef = useRef<(paths: string[]) => Promise<void>>(
+    async () => {},
+  );
+  const openDiskPaths = useCallback(
+    async (paths: string[]) => {
+      const normalized = paths.filter((item) => item.trim().length > 0);
+      if (normalized.length === 0) return;
+      if (openingRef.current) {
+        queuedOpenPathsRef.current.push(...normalized);
+        return;
+      }
+      openingRef.current = true;
       setOpening(true);
       setNotice("");
       try {
-        const diskFile = await readLocalPdfFile(path);
-        if (editor?.pickDiskFile) {
-          setActiveDiskPath(path);
-          setRecentFiles(recordRecentFile(path, diskFile.name));
-          editor.pickDiskFile(diskFile);
+        const opened: Array<{ path: string; file: File }> = [];
+        for (const path of normalized) {
+          const diskFile = await readLocalPdfFile(path);
+          opened.push({ path, file: diskFile });
+        }
+        if (opened.length === 0) return;
+        let latestRecent: RecentPdfEntry[] = [];
+        for (const item of opened) {
+          latestRecent = recordRecentFile(item.path, item.file.name);
+        }
+        setRecentFiles(latestRecent);
+        if (editor?.pickDiskFile && opened.length === 1) {
+          setActiveDiskPath(opened[0].path);
+          editor.pickDiskFile(opened[0].file);
           return;
         }
+        const primaryPath = opened[opened.length - 1].path;
+        const diskFiles = opened.map((item) => item.file);
         requestNavigation(() => {
-          setActiveDiskPath(path);
-          setRecentFiles(recordRecentFile(path, diskFile.name));
+          setActiveDiskPath(primaryPath);
           markSavedToDisk();
-          void addFiles([diskFile])
+          void addFiles(diskFiles)
             .then(() => actions.setWorkbench("viewer"))
             .catch((error) => setNotice(String(error)));
         });
       } catch (error) {
         setNotice(error instanceof Error ? error.message : String(error));
       } finally {
+        openingRef.current = false;
         setOpening(false);
+        if (queuedOpenPathsRef.current.length > 0) {
+          const next = queuedOpenPathsRef.current.splice(0);
+          void openDiskPathsRef.current(next);
+        }
       }
     },
     [
@@ -180,22 +207,47 @@ export function CansWorkspace() {
       addFiles,
       editor,
       markSavedToDisk,
-      opening,
       requestNavigation,
     ],
   );
-  const launchHandledRef = useRef(false);
+  openDiskPathsRef.current = openDiskPaths;
+  const openDiskPath = useCallback(
+    async (path: string) => {
+      await openDiskPaths([path]);
+    },
+    [openDiskPaths],
+  );
   useEffect(() => {
-    if (!isDesktop || launchHandledRef.current) return;
-    launchHandledRef.current = true;
-    void getLaunchPdfPath()
-      .then((launchPath) => {
-        if (launchPath) void openDiskPath(launchPath);
-      })
-      .catch(() => {
-        /* ignore launch-arg failures */
-      });
-  }, [isDesktop, openDiskPath]);
+    if (!isDesktop) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    void (async () => {
+      try {
+        const stop = await subscribeOpenPdfEvents((paths) => {
+          if (!disposed && paths.length > 0) {
+            void openDiskPathsRef.current(paths);
+          }
+        });
+        if (disposed) {
+          stop();
+          return;
+        }
+        unlisten = stop;
+        const pending = await takePendingOpenPdfPaths();
+        if (!disposed && pending.length > 0) {
+          void openDiskPathsRef.current(pending);
+        }
+      } catch {
+        /* ignore desktop open-file bridge errors */
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [isDesktop]);
   const save = useCallback(async (): Promise<boolean> => {
     if ((!file && !editor) || saving) return false;
     setSaving(true);
