@@ -1,10 +1,10 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="108" height="108" alt="CAN PDF Logo" />
   <h1>CAN PDF</h1>
-  <p><strong>CAN PDF (can-pdf) — 约 11 MB 安装包的纯本地离线桌面 PDF 编辑器（macOS / Windows）：阅读、原位编辑、页面拼装、签名、原生 OCR 与 CLI / MCP</strong></p>
+  <p><strong>CAN PDF (can-pdf) — 约 11–13 MB 安装包的纯本地离线桌面 PDF 编辑器（macOS / Windows）：阅读、原位编辑、页面拼装、签名、原生 OCR、插件槽位与 CLI / MCP</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="https://canhe0305.github.io/CAN-PDF/">产品主页 (Website)</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">下载 Releases</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/WHITEPAPER.md">产品与生态白皮书</a> · <a href="docs/CAN_ECOSYSTEM_PROTOCOL.md">CAN 生态接入协议</a> · <a href="https://canhe0305.github.io/CAN-PDF/">产品主页</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">下载 Releases</a>
   </p>
 
   <p>
@@ -18,18 +18,18 @@
 
 ---
 
-大多数桌面 PDF 软件要么塞进了几百 MB 的浏览器内核或 Java 运行时，要么把文档上传到云端。**CAN PDF** 反过来做减法：用 **Rust (Tauri v2)** 重写本地底层，调用系统自带 WebView、系统字体和系统原生 OCR，把完整的桌面端压到 **13 MB 安装包（macOS `.app` 约 16 MB）**，双击秒开，文档全程不离本机。
+大多数桌面 PDF 软件要么塞进了几百 MB 的浏览器内核或 Java 运行时，要么把文档上传到云端。**CAN PDF** 反过来做减法：用 **Rust (Tauri v2)** 重写本地底层，调用系统自带 WebView、系统字体和系统原生 OCR，把完整的桌面端压到 **11–13 MB 安装包（macOS `.app` 约 14 MB，独立 `canpdf` 二进制约 2.3 MB）**，双击秒开，文档全程不离本机。它同时也是 **CAN 生态** 的首个核心文档宿主，对外预留伴生插件清单槽位与 MCP 协议接口。
 
 ## 为什么是 CAN PDF
 
 | 维度 | 常见桌面 PDF 工具 | CAN PDF |
 | :--- | :--- | :--- |
-| **安装包体积** | 150 MB – 1 GB+（内嵌 Electron / JRE / 模型） | **~13 MB**（`.dmg`）/ **~16 MB**（`.app`） |
+| **安装包体积** | 150 MB – 1 GB+（内嵌 Electron / JRE / 模型） | **~11–13 MB**（`.dmg`）/ **~14 MB**（`.app`） |
 | **运行依赖** | 常需后台服务、Docker 或独立运行时 | **零外部依赖**，单包离线运行 |
 | **隐私边界** | 部分工具依赖云端转换或统计上报 | **100% 本地处理**，无云端上传、无埋点 |
 | **字体策略** | 打包几十 MB 跨国字体库 | **直接读取本机已安装字体** + TrueType 子集嵌入 |
 | **离线 OCR** | 内置数百 MB OCR 模型或依赖联网 | **调用系统原生 OCR**（macOS Vision / Windows WinRT） |
-| **AI 自动化** | 仅支持图形界面点选 | **内置 `canpdf` CLI 与 MCP (`stdio`) 服务** |
+| **扩展与 AI** | 仅支持图形界面或把所有功能堆进主程序 | **Blender 式本地插件槽位 + `canpdf` CLI / MCP (`stdio`)** |
 
 ---
 
@@ -38,7 +38,7 @@
 ### 1. 四合一文件工作区
 围绕单个打开的 PDF 提供 **阅读 / 编辑原文 / 页面 / 电子签名** 四种模式：
 - **内存收敛与无打断切换**：四个模式之间直接切换，不弹确认框；后台常驻预热阅读器，仅在关闭文档或窗口时对未落盘修改做一次确认。
-- **原子保存与多标签**：支持原生文件对话框打开、多文档标签切换与本地原子覆盖保存。
+- **原子保存与默认打开**：支持原生文件对话框打开、多文档标签切换、系统默认 PDF 关联（macOS `CFBundleDocumentTypes` + `RunEvent::Opened`）与本地原子覆盖保存。
 
 ### 2. 行级原位编辑与本机字体子集化
 - **行级绝对坐标微调**：针对论文、公文等高密度排版做行级定位，配合背景底图锁定，避免整段重排错位。
@@ -80,6 +80,12 @@ canpdf delete-pages draft.pdf --pages 2,4 -o clean.pdf --json
   }
 }
 ```
+
+### 5. 伴生插件槽位与 CAN 生态
+主程序刻意保持精简，不把翻译、文献库或外部模型塞进核心二进制，而是通过 Blender 式插件清单目录（`~/.can-pdf/plugins/<id>.json` + `state.json`）挂载独立伴生工具（如规划中的 `CAN Translate`）：
+- 支持 `http`（本地回环守护进程，可与浏览器插件共享）与 `cli`（`stdin`/`stdout` JSON）两种传输协议。
+- 工作区内置插件管理弹窗，可直接导入 `.json` 清单、随时开关或卸载。
+- 完整的生态定位、协议字段与兄弟仓库约定见 [产品与生态白皮书](docs/WHITEPAPER.md)、[CAN 生态接入协议](docs/CAN_ECOSYSTEM_PROTOCOL.md) 与 [AGENTS.md](AGENTS.md)。
 
 ---
 

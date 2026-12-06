@@ -1,10 +1,10 @@
 <div align="center">
   <img src="src-tauri/icons/icon.png" width="108" height="108" alt="CAN PDF Logo" />
   <h1>CAN PDF</h1>
-  <p><strong>CAN PDF (can-pdf) — A ~11 MB local-first offline desktop PDF editor for macOS &amp; Windows: Read, Edit in Place, Organize, Sign, OS-Native OCR, and CLI / MCP</strong></p>
+  <p><strong>CAN PDF (can-pdf) — A ~11–13 MB local-first offline desktop PDF editor for macOS &amp; Windows: Read, Edit in Place, Organize, Sign, OS-Native OCR, Plugin Slot, and CLI / MCP</strong></p>
 
   <p>
-    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="https://canhe0305.github.io/CAN-PDF/">Website</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">Releases</a>
+    <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="docs/WHITEPAPER.md">Whitepaper (ZH)</a> · <a href="docs/CAN_ECOSYSTEM_PROTOCOL.md">Ecosystem Protocol</a> · <a href="https://canhe0305.github.io/CAN-PDF/">Website</a> · <a href="https://github.com/canhe0305/CAN-PDF/releases">Releases</a>
   </p>
 
   <p>
@@ -18,18 +18,18 @@
 
 ---
 
-Most desktop PDF tools ship hundreds of megabytes of bundled browser engines, Java runtimes, or cloud dependencies. **CAN PDF** takes the opposite path: a pure **Rust (Tauri v2)** backend paired with the OS WebView, local system fonts, and OS-native OCR—delivering a **~13 MB installer (~16 MB macOS `.app`)** that launches instantly and keeps every document on your machine.
+Most desktop PDF tools ship hundreds of megabytes of bundled browser engines, Java runtimes, or cloud dependencies. **CAN PDF** takes the opposite path: a pure **Rust (Tauri v2)** backend paired with the OS WebView, local system fonts, and OS-native OCR—delivering a **~11–13 MB installer (~14 MB macOS `.app`, ~2.3 MB `canpdf` CLI/MCP binary)** that launches instantly and keeps every document on your machine. It also serves as the flagship document host of the **CAN Ecosystem**, exposing a Blender-style local plugin slot and MCP server for sibling tools and AI agents.
 
 ## Why CAN PDF
 
 | Dimension | Typical Desktop PDF Apps | CAN PDF |
 | :--- | :--- | :--- |
-| **Installer Size** | 150 MB – 1 GB+ (bundled Electron / JRE / models) | **~13 MB** (`.dmg`) / **~16 MB** (`.app`) |
+| **Installer Size** | 150 MB – 1 GB+ (bundled Electron / JRE / models) | **~11–13 MB** (`.dmg`) / **~14 MB** (`.app`) |
 | **Runtime Dependencies** | Background servers, Docker, or external runtimes | **Zero external dependencies**, single offline app |
 | **Privacy** | Cloud conversion or telemetry | **100% local**, no uploads, no analytics |
 | **Fonts** | Tens of MB of bundled fallback font packs | **Reads OS-installed fonts directly** + TrueType subsetting |
 | **Offline OCR** | Heavy bundled models or cloud APIs | **OS-native OCR** (macOS Vision / Windows WinRT) |
-| **AI Automation** | GUI-only | **Built-in `canpdf` CLI & MCP (`stdio`) server** |
+| **Extensibility & AI** | GUI-only or monolithic feature bloat | **Blender-style plugin slot + `canpdf` CLI / MCP (`stdio`)** |
 
 ---
 
@@ -38,7 +38,7 @@ Most desktop PDF tools ship hundreds of megabytes of bundled browser engines, Ja
 ### 1. Four-in-One Document Workspace
 Switch seamlessly between **Read**, **Edit Text**, **Pages**, and **Sign** on the active PDF:
 - **Interruption-free transitions**: Edits converge in memory across modes without modal prompts; an instant background reader keeps switching snappy, prompting only when closing with unsaved changes.
-- **Native file flow**: Multi-tab document management, native open/save dialogs, and atomic local file writes.
+- **Native file flow**: Multi-tab document management, OS PDF file associations (macOS `CFBundleDocumentTypes` + `RunEvent::Opened`), native open/save dialogs, and atomic local writes.
 
 ### 2. Line-Level In-Place Editing & Font Subsetting
 - **Precise line-level positioning**: Designed for dense academic papers and official documents with locked background layers to avoid accidental reflows.
@@ -73,6 +73,12 @@ Register the MCP `stdio` server to expose `pdf_info`, `pdf_extract_text`, `pdf_o
   }
 }
 ```
+
+### 5. Companion Plugin Slot & CAN Ecosystem
+To keep the core binary small, heavy sibling capabilities (such as the planned `CAN Translate`) attach as external companion plugins via JSON manifests in `~/.can-pdf/plugins/<id>.json` (with toggle state in `state.json`):
+- Supports `http` (local loopback daemon shareable with browser extensions) and `cli` (`stdin`/`stdout` JSON) transports.
+- Install, enable/disable, and uninstall manifests directly from the built-in Plugins modal.
+- See [docs/WHITEPAPER.md](docs/WHITEPAPER.md), [docs/CAN_ECOSYSTEM_PROTOCOL.md](docs/CAN_ECOSYSTEM_PROTOCOL.md), and [AGENTS.md](AGENTS.md) for the full ecosystem architecture and integration contract.
 
 ---
 
