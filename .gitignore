@@ -315,3 +315,4 @@ scripts/pdf-collection/
 # Local screenshot artifacts from *-screenshots.spec.ts
 frontend/screenshots/
 frontend/src-tauri/libs/.variant
+.git 2/objects/pack/tmp_pack_2QduZG
