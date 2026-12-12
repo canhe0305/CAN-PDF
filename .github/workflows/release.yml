@@ -55,11 +55,47 @@ jobs:
         working-directory: frontend
         run: npm run build:cans
 
-      - name: Build Tauri Desktop bundles
+      - name: Build Tauri Desktop bundles (Windows)
+        if: matrix.platform == 'windows-latest'
         working-directory: src-tauri
-        env:
-          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }}
+
+      - name: Build Tauri Desktop .app bundle (macOS)
+        if: matrix.platform == 'macos-latest'
+        working-directory: src-tauri
+        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }} --bundles app --verbose
+
+      - name: Re-sign .app and package macOS DMG
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/macos/CAN PDF.app"
+          if [ ! -d "$APP_DIR" ]; then
+            echo "Expected app bundle not found at $APP_DIR" >&2
+            exit 1
+          fi
+          codesign --force --deep --sign - "$APP_DIR"
+          codesign --verify --deep --strict "$APP_DIR"
+
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            DMG_ARCH="aarch64"
+          else
+            DMG_ARCH="x64"
+          fi
+          DMG_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+          mkdir -p "$DMG_DIR"
+          DMG_STAGE="tmp_dmg_stage"
+          rm -rf "$DMG_STAGE"
+          mkdir -p "$DMG_STAGE"
+          cp -R "$APP_DIR" "$DMG_STAGE/CAN PDF.app"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          DMG_OUT="$DMG_DIR/CAN PDF_${VERSION}_${DMG_ARCH}.dmg"
+          rm -f "$DMG_OUT"
+          hdiutil create -volname "CAN PDF" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_OUT"
+          rm -rf "$DMG_STAGE"
+          ls -lh "$DMG_OUT"
 
       - name: Publish Installers to GitHub Release
         uses: softprops/action-gh-release@v2
