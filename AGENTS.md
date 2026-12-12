@@ -7,9 +7,10 @@ There is **no Java backend, no Spring Boot, no Python engine, no Gradle, and no 
 ## Essential Reading Order
 
 1. `docs/WHITEPAPER.md` — CAN PDF & CAN Ecosystem product/architecture whitepaper (v1.0; supersedes archived `Whos_PDF_Whitepaper_v0.2.md`).
-2. `docs/CAN_ECOSYSTEM_PROTOCOL.md` — Companion plugin manifest protocol (`~/.can-pdf/plugins/*.json`), `canpdf` CLI `--json` contract, MCP `stdio` tools, and sibling CAN repo conventions.
-3. `GEMINI_HANDOFF.md` — Current engineering snapshot and settled architectural decisions.
-4. `CANS_PLAN.md` — Visual palette (`#ededeb` / `#fdfdfc` / `#252724` / `#818580` / `#3f4843` / `#e5e8e4`) and quiet document-first layout brief.
+2. `can-manifest.json` — Machine-readable descriptor: capabilities with matching CLI commands and MCP tools.
+3. `docs/CAN_ECOSYSTEM_PROTOCOL.md` — Companion plugin manifest protocol (`~/.can-pdf/plugins/*.json`), `canpdf` CLI `--json` contract, MCP `stdio` tools, and sibling CAN repo conventions.
+4. `GEMINI_HANDOFF.md` — Current engineering snapshot and settled architectural decisions.
+5. `CANS_PLAN.md` — Visual palette (`#ededeb` / `#fdfdfc` / `#252724` / `#818580` / `#3f4843` / `#e5e8e4`) and quiet document-first layout brief.
 
 ## Active Codebase Map
 
@@ -19,6 +20,7 @@ There is **no Java backend, no Spring Boot, no Python engine, no Gradle, and no 
 - `src-tauri/src/pdf_engine.rs` & `src-tauri/src/pdf_ops.rs` — `memmap2` large-PDF store and `lopdf` operations (`pdf_info`, `pdf_extract_text`, `pdf_ocr`, `pdf_merge`, `pdf_split`, `pdf_rotate`, `pdf_delete_pages`).
 - `src-tauri/src/fonts.rs` & `src-tauri/src/font_subset.rs` — OS-installed font scanning (macOS font dirs / Windows Registry) and TrueType glyph subsetting (`ttf-parser`, `subsetter`).
 - `src-tauri/src/system_ocr/` — OS-native offline OCR (`macos.rs` Apple Vision via Objective-C FFI; `windows.rs` WinRT OCR; non-Win/Mac returns unavailable).
+- `src-tauri/src/can_suite.rs` — CAN SERIES registration: on every launch writes `~/.can/apps/can-pdf.json` (background thread, never blocks startup) so CAN HUB and sibling apps can discover CAN PDF. Format matches `AppManifest` in `CAN-TRANSLATION/crates/can-protocol` (not a dependency; CAN PDF builds standalone). Capability names (`pdf.info` … `pdf.delete_pages`) follow `CAN-HUB/docs/series/CAPABILITIES.md`.
 - `src-tauri/src/plugins.rs` — Blender-style companion plugin registry (`~/.can-pdf/plugins/<id>.json` + `state.json`) supporting `http` (localhost) and `cli` (`stdin`/`stdout` JSON) transports.
 - `src-tauri/src/mcp.rs` & `src-tauri/src/bin/canpdf.rs` — Standalone `canpdf` binary exposing 7 CLI subcommands (`--json` envelope) and 7 MCP `stdio` tools (`protocolVersion: "2024-11-05"`).
 - `src-tauri/tauri.conf.json` — Base bundle config: `identifier: "app.can.pdf"`, `frontendDist: "../frontend/dist-cans"`, PDF `fileAssociations` (`ext: ["pdf"]`, `contentTypes: ["com.adobe.pdf"]`), `macOS.signingIdentity: "-"`, and CSP allowing `http://127.0.0.1:*` / `http://localhost:*`.

@@ -50,7 +50,7 @@
 
 - `transport.method` 可省略，默认 `"POST"`。
 - `src-tauri/tauri.conf.json` 的 CSP `connect-src` 已明确放行 `http://127.0.0.1:*` 与 `http://localhost:*`，前端可直接向本地服务发起请求。
-- 安全约束：HTTP 伴生服务应当只监听 `127.0.0.1`（回环地址），不得默认暴露到局域网 `0.0.0.0`；需正确返回本地 CORS 响应头以支持 Tauri WebView 来源。
+- 安全约束：HTTP 伴生服务应当只监听 `127.0.0.1`（回环地址），不得暴露到局域网 `0.0.0.0`；CORS 只对白名单来源（`tauri://localhost`、`http(s)://tauri.localhost`、loopback 页面）返回 `Access-Control-Allow-Origin`，不得使用 `*`，并检查 `Host` 头防 DNS rebinding。参考实现：`CAN-TRANSLATION/crates/can-protocol` 的 `cors_response_headers`、`is_allowed_host_header`。
 
 #### CLI 无状态工具示例（适用于单次执行的脚本或原生二进制）
 
@@ -72,6 +72,8 @@
 - 执行模型：由 Rust 命令 `invoke_cli_plugin(id, payload)` 拉起 `command`（不经由 shell 拼接，避免命令注入），把 JSON `payload` 写入子进程 `stdin`，等待退出后从 `stdout` 解析 JSON 返回值；退出码非 0 时将 `stderr` 作为错误返回前端。
 
 ### 1.3 `capabilities` 推荐取值（建议约定）
+
+> 2026-12-12 更新：下表的 `selection` / `page` / `document` 描述的是「插件出现在宿主界面的哪个位置」（界面插槽），不是能力。系列规范（`CAN-HUB/docs/series/CAPABILITIES.md` §1.3）计划把它们移到新字段 `slots`，`capabilities` 改填 `translate.text` 这类能力 ID；宿主读取旧清单时会把这三个值当作 `slots`。`plugins.rs` 尚未实现此变更。
 
 `capabilities` 当前为开放字符串数组，为便于多个 CAN 应用与宿主前端对齐渲染槽位，建议优先使用以下约定名称：
 
@@ -162,3 +164,16 @@ MCP 客户端最小配置示例：
 3. **交付与 Agent 友好**：
    - 每个兄弟仓库在根目录维护 `AGENTS.md`（并令 `CLAUDE.md` 指向 `AGENTS.md`），写明构建命令、测试命令、协议边界与禁止项。
    - 若提供命令行或本地服务能力，同步输出 `--json` 或 MCP `stdio` 接口，方便多个 CAN 工具被同一 Agent 编排调用。
+
+---
+
+## 4. CAN SERIES 注册（`~/.can/apps`）
+
+除了上述插件机制，`CAN PDF` 每次启动都会把自己注册到 CAN 系列的共享目录，供 CAN HUB 与其他 CAN 应用发现（实现：[can_suite.rs](../src-tauri/src/can_suite.rs)）：
+
+- 位置：`~/.can/apps/can-pdf.json`（Windows 为 `%USERPROFILE%\.can\apps\`；环境变量 `CAN_SUITE_HOME` 可覆盖 `~/.can`）。
+- 格式：与 `CAN-TRANSLATION/crates/can-protocol` 的 `AppManifest` 一致（`protocol`、`id`、`name`、`version`、`executable`、`cli`、`url_scheme`、`capabilities`、`updated_at_ms`）。
+- 能力：`pdf.info`、`pdf.extract_text`、`pdf.ocr`、`pdf.merge`、`pdf.split`、`pdf.rotate`、`pdf.delete_pages`，与 MCP 工具一一对应（MCP 工具名 = 能力名把 `.` 换成 `_`）。命名规则见 `CAN-HUB/docs/series/CAPABILITIES.md`。
+- `CAN PDF` 没有常驻 HTTP 服务，因此不写 `~/.can/runtime/` 租约；CAN HUB 会把它显示为「已安装、未执行」，通过 CLI / MCP 使用。
+- 完整的机器可读描述见仓库根目录 [`can-manifest.json`](../can-manifest.json)。
+
