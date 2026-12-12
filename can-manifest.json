@@ -1,0 +1,78 @@
+{
+  "$schema": "https://can-suite.dev/schemas/can-manifest.v1.json",
+  "id": "can-pdf",
+  "name": "CAN PDF",
+  "version": "0.1.0",
+  "suite": "CAN",
+  "role": "document-host",
+  "tagline": "纯本地离线桌面 PDF 编辑器",
+  "entry_docs": {
+    "agent_guide": "AGENTS.md",
+    "readme": "README.md",
+    "whitepaper": "docs/WHITEPAPER.md",
+    "ecosystem_protocol": "docs/CAN_ECOSYSTEM_PROTOCOL.md"
+  },
+  "capabilities": [
+    { "id": "pdf.info", "cli": "canpdf info <path>", "mcp_tool": "pdf_info" },
+    { "id": "pdf.extract_text", "cli": "canpdf text <path> [--pages 1-3]", "mcp_tool": "pdf_extract_text" },
+    { "id": "pdf.ocr", "cli": "canpdf ocr <path> [--pages 1-3] [--lang chi_sim+eng]", "mcp_tool": "pdf_ocr" },
+    { "id": "pdf.merge", "cli": "canpdf merge <a.pdf> <b.pdf> ... --output <out.pdf> [--overwrite]", "mcp_tool": "pdf_merge" },
+    { "id": "pdf.split", "cli": "canpdf split <in.pdf> --pages 1-3 --output <out.pdf> [--overwrite]", "mcp_tool": "pdf_split" },
+    { "id": "pdf.rotate", "cli": "canpdf rotate <in.pdf> --angle 90 --output <out.pdf> [--pages 1-3] [--overwrite]", "mcp_tool": "pdf_rotate" },
+    { "id": "pdf.delete_pages", "cli": "canpdf delete-pages <in.pdf> --pages 2,4-5 --output <out.pdf> [--overwrite]", "mcp_tool": "pdf_delete_pages" }
+  ],
+  "cli": {
+    "binary": "canpdf",
+    "json_flag": "--json",
+    "discovery_paths": {
+      "macos": [
+        "canpdf",
+        "/Applications/CAN PDF.app/Contents/MacOS/canpdf"
+      ],
+      "windows": [
+        "canpdf.exe",
+        "%LOCALAPPDATA%\\CAN PDF\\canpdf.exe"
+      ]
+    },
+    "envelope_schema": {
+      "ok": "boolean",
+      "command": "string",
+      "data": "object | null",
+      "error": "string | null"
+    },
+    "health_command": "canpdf --json info <path>"
+  },
+  "mcp": {
+    "transport": "stdio",
+    "protocol_version": "2024-11-05",
+    "command": ["canpdf", "mcp"],
+    "tools": [
+      "pdf_info",
+      "pdf_extract_text",
+      "pdf_ocr",
+      "pdf_merge",
+      "pdf_split",
+      "pdf_rotate",
+      "pdf_delete_pages"
+    ]
+  },
+  "registration": {
+    "app_manifest": "~/.can/apps/can-pdf.json",
+    "written_by": "src-tauri/src/can_suite.rs（每次启动时写入）"
+  },
+  "extension_point": {
+    "plugins_dir": "~/.can-pdf/plugins/",
+    "note": "插件清单的 selection / page / document 是界面插槽，不是能力；见 CAN-HUB docs/series/CAPABILITIES.md §1.3"
+  },
+  "inter_app_pipelines": [
+    {
+      "name": "pdf-to-translation",
+      "to": "can-translate",
+      "example": "canpdf text paper.pdf --pages 1-2 | cantranslate translate --to zh-CN --mode academic"
+    }
+  ],
+  "platforms": {
+    "macos": { "desktop": true, "installer_dmg": true, "system_ocr": "Vision" },
+    "windows": { "desktop": true, "installer": true, "system_ocr": "WinRT" }
+  }
+}

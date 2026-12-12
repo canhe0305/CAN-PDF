@@ -1,6 +1,7 @@
 use tauri::Manager;
 
 mod binary;
+mod can_suite;
 mod files;
 mod font_subset;
 mod fonts;
@@ -31,6 +32,9 @@ fn app_close(window: tauri::Window) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 让 CAN HUB 和其他 CAN 应用能发现 CAN PDF（~/.can/apps/can-pdf.json）。
+    can_suite::register_in_background();
+
     let app = tauri::Builder::default()
         .manage(system_ocr::Jobs::default())
         .manage(pdf_engine::PdfStore::default())
