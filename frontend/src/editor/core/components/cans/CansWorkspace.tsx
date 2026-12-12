@@ -459,12 +459,11 @@ export function CansWorkspace() {
         }
         data-tauri-drag-region
         onDoubleClick={(event) => {
+          const target = event.target as HTMLElement | null;
           if (
             isDesktop &&
-            (event.target === event.currentTarget ||
-              (event.target as HTMLElement)?.classList?.contains(
-                "cans-titlebar",
-              ))
+            target &&
+            !target.closest("button, input, a, [role='tab']")
           ) {
             void invokeTauri("app_toggle_maximize");
           }
@@ -527,7 +526,7 @@ export function CansWorkspace() {
         {hasFiles && (
           <>
             <span className="cans-file">
-              <Icon name="file-text" size={17} />
+              <Icon name="file-text" size={14} />
               <span>{editor?.fileName ?? file?.name}</span>
               <button
                 aria-label={t("cans.closeFile", "关闭文档")}
@@ -543,23 +542,54 @@ export function CansWorkspace() {
                   })
                 }
               >
-                <Icon name="x" size={14} />
+                <Icon name="x" size={12} />
               </button>
             </span>
             <div className="cans-file-actions">
               <button
                 aria-label={t("cans.open", "打开文件")}
+                title={t("cans.open", "打开文件")}
                 disabled={opening}
                 onClick={() => picker.current?.click()}
               >
-                <Icon name="folder-open" size={20} />
+                <Icon name="folder-open" size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("cans.print", "打印")}
+                title={t("cans.printHint", "打印 (⌘P)")}
+                onClick={() => {
+                  if (viewer.printActions?.print) {
+                    viewer.printActions.print();
+                    return;
+                  }
+                  if (
+                    isDesktop &&
+                    file &&
+                    typeof navigator !== "undefined" &&
+                    /Mac/i.test(navigator.platform || navigator.userAgent)
+                  ) {
+                    void file
+                      .arrayBuffer()
+                      .then((buf) =>
+                        invokeTauri("print_pdf_native", {
+                          bytes: Array.from(new Uint8Array(buf)),
+                          title: currentName ?? "document.pdf",
+                        }),
+                      )
+                      .catch((error) => setNotice(String(error)));
+                  }
+                }}
+              >
+                <Icon name="printer" size={15} />
+                {t("cans.print", "打印")}
               </button>
               <button
                 className="cans-save"
                 disabled={saving}
                 onClick={() => void save()}
               >
-                <Icon name="download" size={18} />
+                <Icon name="download" size={15} />
                 {t("cans.save", "保存")}
               </button>
             </div>
@@ -651,9 +681,10 @@ export function CansWorkspace() {
                       type="button"
                       className="cans-recent-item"
                       disabled={opening}
+                      title={entry.path}
                       onClick={() => void openDiskPath(entry.path)}
                     >
-                      <Icon name="file-text" size={15} />
+                      <Icon name="file-text" size={13} />
                       <span className="cans-recent-name">{entry.name}</span>
                       <span className="cans-recent-path">{entry.path}</span>
                     </button>
@@ -663,7 +694,7 @@ export function CansWorkspace() {
                       aria-label={t("cans.removeRecent", "移除记录")}
                       onClick={() => setRecentFiles(removeRecentFile(entry.path))}
                     >
-                      <Icon name="x" size={13} />
+                      <Icon name="x" size={12} />
                     </button>
                   </li>
                 ))}

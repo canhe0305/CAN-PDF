@@ -9,6 +9,7 @@ pub mod mcp;
 mod pdf_engine;
 pub mod pdf_ops;
 mod plugins;
+mod print;
 pub mod system_ocr;
 
 #[tauri::command]
@@ -67,6 +68,7 @@ pub fn run() {
             plugins::install_plugin_json,
             plugins::uninstall_plugin,
             plugins::invoke_cli_plugin,
+            print::print_pdf_native,
             app_minimize,
             app_toggle_maximize,
             app_close,

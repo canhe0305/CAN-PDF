@@ -5,7 +5,10 @@
         "label": "main",
         "decorations": true,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "resizable": true,
+        "maximizable": true,
+        "fullscreen": false
       }
     ]
   }

@@ -63,7 +63,7 @@ jobs:
       - name: Build Tauri Desktop .app bundle (macOS)
         if: matrix.platform == 'macos-latest'
         working-directory: src-tauri
-        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }} --bundles app --verbose
+        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }} --bundles app --no-sign --verbose
 
       - name: Re-sign .app and package macOS DMG
         if: matrix.platform == 'macos-latest'
