@@ -39,7 +39,8 @@
   "name": "CAN Translate",
   "version": "0.1.0",
   "description": "本地划词与整页对照翻译服务，与浏览器插件共享同一守护进程",
-  "capabilities": ["selection", "page", "document"],
+  "capabilities": ["translate.text"],
+  "slots": ["selection", "page", "document"],
   "transport": {
     "type": "http",
     "endpoint": "http://127.0.0.1:17890/v1/translate",
@@ -71,11 +72,11 @@
 
 - 执行模型：由 Rust 命令 `invoke_cli_plugin(id, payload)` 拉起 `command`（不经由 shell 拼接，避免命令注入），把 JSON `payload` 写入子进程 `stdin`，等待退出后从 `stdout` 解析 JSON 返回值；退出码非 0 时将 `stderr` 作为错误返回前端。
 
-### 1.3 `capabilities` 推荐取值（建议约定）
+### 1.3 `slots` 取值（界面插槽）与 `capabilities`
 
-> 2026-12-12 更新：下表的 `selection` / `page` / `document` 描述的是「插件出现在宿主界面的哪个位置」（界面插槽），不是能力。系列规范（`CAN-HUB/docs/series/CAPABILITIES.md` §1.3）计划把它们移到新字段 `slots`，`capabilities` 改填 `translate.text` 这类能力 ID；宿主读取旧清单时会把这三个值当作 `slots`。`plugins.rs` 尚未实现此变更。
+> 2026-12-12 已实现（`plugins.rs` 的 `PluginManifest::parse`）：`slots` 表示插件出现在宿主界面的哪个位置；`capabilities` 只填能力 ID（如 `translate.text`，见 `CAN-HUB/docs/series/CAPABILITIES.md`）。读取旧清单时，`capabilities` 里的 `selection` / `page` / `document` 会被移到 `slots`，其他值保留。前端目前只展示插件列表，尚未按 `slots` 渲染入口。
 
-`capabilities` 当前为开放字符串数组，为便于多个 CAN 应用与宿主前端对齐渲染槽位，建议优先使用以下约定名称：
+`slots` 的约定名称：
 
 | Capability | 触发位置 | 典型输入 |
 | :--- | :--- | :--- |
@@ -116,9 +117,12 @@
 {
   "ok": false,
   "command": "merge",
-  "error": "输出文件已存在，请显式传入 --overwrite"
+  "error": "输出文件已存在：out.pdf。请指定新路径或传入 --overwrite。",
+  "error_detail": { "code": "CONFLICT", "message": "输出文件已存在：out.pdf。请指定新路径或传入 --overwrite。", "retryable": false }
 }
 ```
+
+`error` 保留旧的字符串格式；`error_detail` 使用 CAN 系列错误码（2026-12-12 起）。退出码：`0` 成功、`1` 内部错误、`2` 参数或输入无效（`INVALID_REQUEST`）、`3` 输出已存在（`CONFLICT`）、`5` OCR 引擎不可用（`MODEL_UNAVAILABLE`）或识别区域过多（`CAPACITY_EXCEEDED`）。`pdf_ops` 的错误是字符串，`canpdf.rs` 的 `classify()` 按固定前缀分类；新增错误文案时要同步该函数。
 
 破坏性写盘子命令（`merge`、`split`、`rotate`、`delete-pages`）默认拒绝覆盖已有文件，必须显式传入 `--overwrite`；底层采用临时文件校验后原子重命名替换。
 

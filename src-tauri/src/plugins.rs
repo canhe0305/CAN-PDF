@@ -12,9 +12,34 @@ pub struct PluginManifest {
     pub version: String,
     #[serde(default)]
     pub description: String,
+    /// Capability IDs such as `translate.text` (CAN-HUB docs/series/CAPABILITIES.md).
     #[serde(default)]
     pub capabilities: Vec<String>,
+    /// Host UI slots the plugin appears in: `selection`, `page`, `document`.
+    #[serde(default)]
+    pub slots: Vec<String>,
     pub transport: PluginTransport,
+}
+
+/// UI slot names that older manifests listed under `capabilities`.
+const LEGACY_SLOTS: [&str; 3] = ["selection", "page", "document"];
+
+impl PluginManifest {
+    /// Parse a manifest, moving legacy slot names out of `capabilities` into `slots`.
+    pub fn parse(raw: &str) -> Result<Self, serde_json::Error> {
+        let mut manifest: Self = serde_json::from_str(raw)?;
+        let (legacy, capabilities): (Vec<String>, Vec<String>) = manifest
+            .capabilities
+            .into_iter()
+            .partition(|c| LEGACY_SLOTS.contains(&c.as_str()));
+        manifest.capabilities = capabilities;
+        for slot in legacy {
+            if !manifest.slots.contains(&slot) {
+                manifest.slots.push(slot);
+            }
+        }
+        Ok(manifest)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -90,7 +115,7 @@ fn load_plugins_from_dir(dir: &Path) -> Vec<PluginEntry> {
         let Ok(raw) = std::fs::read_to_string(&path) else {
             continue;
         };
-        if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&raw) {
+        if let Ok(manifest) = PluginManifest::parse(&raw) {
             if !manifest.id.trim().is_empty() && !manifest.name.trim().is_empty() {
                 let enabled = !state.disabled.contains(&manifest.id);
                 plugins.push(PluginEntry { manifest, enabled });
@@ -118,8 +143,7 @@ fn set_enabled_in_dir(dir: &Path, id: &str, enabled: bool) -> Result<Vec<PluginE
 }
 
 fn install_raw_in_dir(dir: &Path, raw: &str) -> Result<Vec<PluginEntry>, String> {
-    let manifest: PluginManifest =
-        serde_json::from_str(raw).map_err(|e| format!("插件清单格式无效：{e}"))?;
+    let manifest = PluginManifest::parse(raw).map_err(|e| format!("插件清单格式无效：{e}"))?;
     let id = manifest.id.trim();
     if id.is_empty()
         || manifest.name.trim().is_empty()
@@ -150,7 +174,7 @@ fn uninstall_in_dir(dir: &Path, id: &str) -> Result<Vec<PluginEntry>, String> {
                 continue;
             }
             if let Ok(raw) = std::fs::read_to_string(&path) {
-                if let Ok(manifest) = serde_json::from_str::<PluginManifest>(&raw) {
+                if let Ok(manifest) = PluginManifest::parse(&raw) {
                     if manifest.id == id {
                         std::fs::remove_file(&path).map_err(|e| format!("卸载插件失败：{e}"))?;
                     }
@@ -272,6 +296,9 @@ mod tests {
         let plugins = install_in_dir(&dir, &src).unwrap();
         assert_eq!(plugins.len(), 1);
         assert!(plugins[0].enabled);
+        // Legacy slot names are read as slots, not capabilities.
+        assert!(plugins[0].manifest.capabilities.is_empty());
+        assert_eq!(plugins[0].manifest.slots, ["selection", "page", "document"]);
 
         let plugins = set_enabled_in_dir(&dir, "can-translate", false).unwrap();
         assert!(!plugins[0].enabled);
@@ -283,5 +310,16 @@ mod tests {
         assert!(plugins.is_empty());
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn new_style_manifest_keeps_capabilities_and_slots() {
+        let m = PluginManifest::parse(
+            r#"{"id":"t","name":"T","capabilities":["translate.text","page"],"slots":["selection"],
+                "transport":{"type":"cli","command":"x"}}"#,
+        )
+        .unwrap();
+        assert_eq!(m.capabilities, ["translate.text"]);
+        assert_eq!(m.slots, ["selection", "page"]);
     }
 }

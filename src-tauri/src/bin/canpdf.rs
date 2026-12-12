@@ -114,6 +114,46 @@ struct JsonEnvelope<T: Serialize> {
     data: Option<T>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// Structured error per CAN-HUB docs/series/CAPABILITIES.md §2.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_detail: Option<ErrorDetail>,
+}
+
+#[derive(Serialize)]
+struct ErrorDetail {
+    code: &'static str,
+    message: String,
+    retryable: bool,
+}
+
+/// Map an error message to a CAN SERIES error code and CLI exit code
+/// (0 ok, 1 internal, 2 invalid, 3 conflict, 5 offline/model/capacity).
+/// `pdf_ops` reports errors as strings, so this classifies by their fixed prefixes.
+fn classify(message: &str) -> (&'static str, u8) {
+    const INVALID: [&str; 9] = [
+        "无法访问 PDF 文件",
+        "页码",
+        "无效的页码范围",
+        "旋转角度",
+        "合并至少需要",
+        "不能删除全部页面",
+        "PDF 文档没有任何页面",
+        "源 PDF 不包含任何页面",
+        "输入 PDF 没有页面",
+    ];
+    if message.starts_with("输出文件已存在") {
+        ("CONFLICT", 3)
+    } else if message.starts_with("PDF 已加密") || INVALID.iter().any(|p| message.starts_with(p))
+    {
+        ("INVALID_REQUEST", 2)
+    } else if message.contains("OCR 不可用") || message.contains("没有可用的 PDF OCR 接口")
+    {
+        ("MODEL_UNAVAILABLE", 5)
+    } else if message.starts_with("识别区域过多") {
+        ("CAPACITY_EXCEEDED", 5)
+    } else {
+        ("INTERNAL_ERROR", 1)
+    }
 }
 
 fn emit_result<T: Serialize, F: FnOnce(&T)>(
@@ -130,6 +170,7 @@ fn emit_result<T: Serialize, F: FnOnce(&T)>(
                     command,
                     data: Some(data),
                     error: None,
+                    error_detail: None,
                 };
                 println!("{}", serde_json::to_string_pretty(&envelope).unwrap());
             } else {
@@ -138,18 +179,24 @@ fn emit_result<T: Serialize, F: FnOnce(&T)>(
             ExitCode::SUCCESS
         }
         Err(err) => {
+            let (code, exit) = classify(&err);
             if json_mode {
                 let envelope: JsonEnvelope<()> = JsonEnvelope {
                     ok: false,
                     command,
                     data: None,
+                    error_detail: Some(ErrorDetail {
+                        code,
+                        message: err.clone(),
+                        retryable: false,
+                    }),
                     error: Some(err),
                 };
                 println!("{}", serde_json::to_string_pretty(&envelope).unwrap());
             } else {
                 eprintln!("错误：{err}");
             }
-            ExitCode::from(1)
+            ExitCode::from(exit)
         }
     }
 }
@@ -275,5 +322,26 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::classify;
+
+    #[test]
+    fn classifies_errors_to_can_codes() {
+        assert_eq!(
+            classify("输出文件已存在：a.pdf。请指定新路径或传入 --overwrite。"),
+            ("CONFLICT", 3)
+        );
+        assert_eq!(
+            classify("无法访问 PDF 文件 a.pdf: No such file"),
+            ("INVALID_REQUEST", 2)
+        );
+        assert_eq!(classify("页码 9 超出范围"), ("INVALID_REQUEST", 2));
+        assert_eq!(classify("系统 OCR 不可用。"), ("MODEL_UNAVAILABLE", 5));
+        assert_eq!(classify("识别区域过多。"), ("CAPACITY_EXCEEDED", 5));
+        assert_eq!(classify("读取 PDF 失败：xref"), ("INTERNAL_ERROR", 1));
     }
 }
