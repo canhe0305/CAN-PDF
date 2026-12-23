@@ -82,3 +82,12 @@ Note: Without a paid Apple Developer ID + notarization ticket, macOS Gatekeeper 
 - **CAN Ecosystem modularity**: Heavy sibling capabilities (such as translation, reference management, or cloud AI workflows) must live in separate CAN repositories and connect through `docs/CAN_ECOSYSTEM_PROTOCOL.md` (companion plugin manifest or MCP), never bloated into the core `CAN PDF` binary.
 - **Target platforms**: macOS and Windows only; do not assume Linux font or OCR backends exist.
 - **Tauri CLI version flag**: Keep `--ignore-version-mismatches` until `tauri` crate (`2.12.x`) and `@tauri-apps/api` (`2.10.x`) align on minor version.
+
+## Local Dependencies & Shared Caches
+
+- **Workspace index**: See [../AGENTS.md](../AGENTS.md).
+- **Rust build cache**: `src-tauri/target/` (marked with `.metadata_never_index`; do not delete or run `cargo clean`). Global `~/.cargo/config.toml` configures `sccache` (`~/Library/Caches/Mozilla.sccache`, `20 GiB` LRU cap) and `[profile.dev]` (`debug = "line-tables-only"`, `[profile.dev.package."*"] debug = false`). In sandboxed shells where `sccache` fails with `Operation not permitted`, run with `RUSTC_WRAPPER="" cargo ...`.
+- **Cargo registry**: `~/.cargo/registry`.
+- **Frontend dependencies**: `npm` under `frontend/node_modules/` (`frontend/package-lock.json`). `frontend/src-tauri/` is an unused legacy directory; active Tauri config and icons live in `src-tauri/`.
+- **Cross-repo dependencies**: None — `CAN PDF` builds standalone.
+- **Bundle cleanup**: After installing `/Applications/CAN PDF.app` (`ditto -X`, `xattr -cr`, `codesign --force --deep --sign -`, `lsregister -f`), remove the staged `.app` under `src-tauri/target/.../bundle/macos/` to avoid duplicate Spotlight/LaunchServices entries. Do not keep unused `x86_64-apple-darwin` targets locally unless actively cross-building.
