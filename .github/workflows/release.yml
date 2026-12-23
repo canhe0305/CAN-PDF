@@ -6,25 +6,21 @@ on:
       - main
     tags:
       - "v*"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: write
 
 jobs:
-  build-tauri:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-
-    runs-on: ${{ matrix.platform }}
+  build-windows:
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,13 +35,13 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: x86_64-pc-windows-msvc
 
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: ${{ matrix.target }}
+          key: x86_64-pc-windows-msvc
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -56,46 +52,104 @@ jobs:
         run: npm run build:cans
 
       - name: Build Tauri Desktop bundles (Windows)
-        if: matrix.platform == 'windows-latest'
         working-directory: src-tauri
-        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }}
+        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target x86_64-pc-windows-msvc
 
-      - name: Build Tauri Desktop .app bundle (macOS)
-        if: matrix.platform == 'macos-latest'
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: can-pdf-windows-x64
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Rust toolchain (arm64 + x64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: macos-dual
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build CAN PDF frontend
+        working-directory: frontend
+        run: npm run build:cans
+
+      - name: Build Tauri Desktop .app bundles (macOS arm64 & x64)
         working-directory: src-tauri
-        run: node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target ${{ matrix.target }} --bundles app --no-sign --verbose
+        run: |
+          node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target aarch64-apple-darwin --bundles app --no-sign --verbose
+          node ../frontend/node_modules/@tauri-apps/cli/tauri.js build --ignore-version-mismatches --target x86_64-apple-darwin --bundles app --no-sign --verbose
 
-      - name: Re-sign .app and package macOS DMG
-        if: matrix.platform == 'macos-latest'
+      - name: Re-sign .app and package macOS DMGs (arm64 & x64)
         shell: bash
         run: |
           set -euo pipefail
-          APP_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/macos/CAN PDF.app"
-          if [ ! -d "$APP_DIR" ]; then
-            echo "Expected app bundle not found at $APP_DIR" >&2
-            exit 1
-          fi
-          codesign --force --deep --sign - "$APP_DIR"
-          codesign --verify --deep --strict "$APP_DIR"
-
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
-            DMG_ARCH="aarch64"
-          else
-            DMG_ARCH="x64"
-          fi
-          DMG_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
-          mkdir -p "$DMG_DIR"
-          DMG_STAGE="tmp_dmg_stage"
-          rm -rf "$DMG_STAGE"
-          mkdir -p "$DMG_STAGE"
-          cp -R "$APP_DIR" "$DMG_STAGE/CAN PDF.app"
-          ln -s /Applications "$DMG_STAGE/Applications"
-          DMG_OUT="$DMG_DIR/CAN PDF_${VERSION}_${DMG_ARCH}.dmg"
-          rm -f "$DMG_OUT"
-          hdiutil create -volname "CAN PDF" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_OUT"
-          rm -rf "$DMG_STAGE"
-          ls -lh "$DMG_OUT"
+          for ENTRY in "aarch64-apple-darwin:aarch64" "x86_64-apple-darwin:x64"; do
+            TARGET="${ENTRY%%:*}"
+            DMG_ARCH="${ENTRY##*:}"
+            APP_DIR="src-tauri/target/${TARGET}/release/bundle/macos/CAN PDF.app"
+            if [ ! -d "$APP_DIR" ]; then
+              echo "Expected app bundle not found at $APP_DIR" >&2
+              exit 1
+            fi
+            codesign --force --deep --sign - "$APP_DIR"
+            codesign --verify --deep --strict "$APP_DIR"
+
+            DMG_DIR="src-tauri/target/${TARGET}/release/bundle/dmg"
+            mkdir -p "$DMG_DIR"
+            DMG_STAGE="tmp_dmg_stage"
+            rm -rf "$DMG_STAGE"
+            mkdir -p "$DMG_STAGE"
+            cp -R "$APP_DIR" "$DMG_STAGE/CAN PDF.app"
+            ln -s /Applications "$DMG_STAGE/Applications"
+            DMG_OUT="$DMG_DIR/CAN PDF_${VERSION}_${DMG_ARCH}.dmg"
+            rm -f "$DMG_OUT"
+            hdiutil create -volname "CAN PDF" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_OUT"
+            rm -rf "$DMG_STAGE"
+            ls -lh "$DMG_OUT"
+          done
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: can-pdf-macos
+          path: |
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
 
       - name: Publish Installers to GitHub Release
         uses: softprops/action-gh-release@v2
@@ -115,6 +169,6 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
-            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
-            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            release-assets/**/*.msi
+            release-assets/**/*-setup.exe
+            release-assets/**/*.dmg
