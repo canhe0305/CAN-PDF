@@ -2,7 +2,15 @@
 
 > **TL;DR for the next agent**: **CAN PDF** is the flagship desktop host of the **CAN Ecosystem**, built with **100% pure Rust (Tauri v2) + React 19 / Vite** (`can-pdf` desktop app + `canpdf` CLI/MCP server). **There is NO Java, NO Spring Boot, NO Python engine, NO Gradle, NO Taskfile, and NO Docker** in active builds. Read `AGENTS.md`, `docs/WHITEPAPER.md`, and `docs/CAN_ECOSYSTEM_PROTOCOL.md` before changing architecture or adding sibling tools.
 
-**Snapshot Date**: 2026-12-06
+**Snapshot Date**: 2026-12-23
+
+## 2026-12-23 Update (Icons, Installed App & Cache Setup)
+
+- Workspace migrated out of iCloud-synced `~/Documents/GitHub/` to `~/Developer/GitHub/CAN SERIES/CAN-PDF` (workspace index: `../AGENTS.md`).
+- Icons in `src-tauri/icons/` and `can-series-web/can-series-icons/CAN PDF/` were unified onto the standard macOS `824×824` (`r=185`) rounded-rect template with the `#FCFCFD` → `#E3E7EC` vertical studio gradient, subtle 1.5px inner rim, and soft drop shadow.
+- Rebuilt (`can-pdf` + `canpdf`) and installed `/Applications/CAN PDF.app` (`app.can.pdf`, `0.1.0`) via `ditto -X`, `xattr -cr`, ad-hoc `codesign --verify --deep --strict`, and `lsregister -f`. Removed staged `.app` bundles under `src-tauri/target/release/bundle/macos/` and `src-tauri/target/x86_64-apple-darwin/release/bundle/macos/`, and removed the unused `x86_64-apple-darwin` target dir (1.4 GB).
+- `src-tauri/target/` carries `.metadata_never_index`. Global `~/.cargo/config.toml` now configures `sccache 0.20.1` (`~/Library/Caches/Mozilla.sccache`, `20 GiB` LRU cap) and `[profile.dev]` (`debug = "line-tables-only"`, `[profile.dev.package."*"] debug = false`). In sandboxed shells where `sccache` fails with `Operation not permitted`, prefix commands with `RUSTC_WRAPPER=""`.
+- Remaining `src-tauri/target/debug/` (5.0 GB) holds pre-change full-debug dev cache (installed app uses `release`); safe to leave or rebuild under `sccache` whenever reclaiming disk space.
 
 ## 1. Repository Layout (Active vs Legacy)
 
